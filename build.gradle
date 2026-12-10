@@ -1,0 +1,228 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenLocal()
+    def ghUser = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+    def ghToken = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+    if (ghUser && ghToken) {
+        maven {
+            name = "AppletrainSRE"
+            url = uri("https://maven.pkg.github.com/Appletrain/star-rail-express")
+            credentials {
+                username = ghUser
+                password = ghToken
+            }
+            content { includeGroup "org.agmas" }
+        }
+        maven {
+            name = "AppletrainCore"
+            url = uri("https://maven.pkg.github.com/Appletrain/StarRail-Express-Further-modifications")
+            credentials {
+                username = ghUser
+                password = ghToken
+            }
+            content { includeGroup "com.habitrain.core" }
+        }
+        maven {
+            name = "AppletrainHabiRolePort"
+            url = uri("https://maven.pkg.github.com/Appletrain/habi-role-port")
+            credentials {
+                username = ghUser
+                password = ghToken
+            }
+            content { includeGroup "com.habi.roleport" }
+        }
+    }
+    maven { url "https://maven.aliyun.com/repository/public" }
+    mavenCentral()
+    maven { url "https://maven.ladysnake.org/releases" }
+    maven { url "https://api.modrinth.com/maven" }
+    maven { url "https://maven.terraformersmc.com/releases/" }
+    flatDir { dirs "libs" }
+}
+
+def resolveVendorJar = { String filename ->
+    def propDir = providers.gradleProperty("appletrainSharedLibs").orNull
+    def envDir = System.getenv("APPLETRAIN_SHARED_LIBS")
+    def candidates = [
+            propDir ? file("${propDir}/${filename}") : null,
+            envDir ? file("${envDir}/${filename}") : null,
+            file("libs/${filename}"),
+            rootProject.file("../../shared-libs/${filename}"),
+            file("../libs/${filename}")
+    ].findAll { it != null }
+    return candidates.find { it.isFile() }
+}
+
+def resolveLocalJar = { String jarName ->
+    def local = file("libs/${jarName}")
+    return local.isFile() ? local : null
+}
+
+def localSreJar = resolveLocalJar("star_rail_express-${project.sre_version}.jar")
+def localCoreJar = resolveLocalJar("habitrain_core-${project.core_version}.jar")
+def localHabiRolePortJar = resolveLocalJar("habi_role_port-${project.habi_role_port_version}.jar")
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    if (localSreJar != null) {
+        modImplementation files(localSreJar)
+    } else {
+        implementation("org.agmas:star_rail_express:${project.sre_version}:dev") { transitive = false }
+    }
+
+    if (localCoreJar != null) {
+        modImplementation files(localCoreJar)
+    } else {
+        modImplementation("com.habitrain.core:habitrain_core:${project.core_version}") { transitive = false }
+    }
+
+    if (localHabiRolePortJar != null) {
+        modImplementation files(localHabiRolePortJar)
+    } else {
+        modImplementation("com.habi.roleport:habi_role_port:${project.habi_role_port_version}") { transitive = false }
+    }
+
+    def watheJar = resolveVendorJar("wathe-1.3.2.jar")
+    if (watheJar != null) {
+        modCompileOnly files(watheJar)
+    } else {
+        logger.warn("Shared vendor JAR not found: wathe-1.3.2.jar (run workspace sync script or place in shared-libs/)")
+    }
+
+    modImplementation("org.ladysnake.cardinal-components-api:cardinal-components-base:${project.cca_version}") { transitive = false }
+    modImplementation("org.ladysnake.cardinal-components-api:cardinal-components-entity:${project.cca_version}") { transitive = false }
+    modImplementation("org.ladysnake.cardinal-components-api:cardinal-components-world:${project.cca_version}") { transitive = false }
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.0"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+afterEvaluate {
+    def namedCompile = configurations.findByName("minecraftNamedCompile")
+    if (namedCompile != null) {
+        configurations.testCompileClasspath.extendsFrom(namedCompile)
+    }
+    def namedRuntime = configurations.findByName("minecraftNamedRuntime")
+    if (namedRuntime != null) {
+        configurations.testRuntimeClasspath.extendsFrom(namedRuntime)
+    }
+}
+
+def runtimeSuffix = Integer.toUnsignedString(project.projectDir.canonicalPath.hashCode(), 16)
+def stagedTestRuntimeDir = new File(gradle.gradleUserHomeDir, "vanilla-override-test-runtime-${runtimeSuffix}")
+tasks.register("stageTestRuntime", Sync) {
+    dependsOn(tasks.named("testClasses"))
+    into(stagedTestRuntimeDir)
+    from(sourceSets.test.output) { into("test") }
+    from(sourceSets.main.output) { into("main") }
+    from(configurations.testRuntimeClasspath) { into("libs") }
+}
+
+test {
+    systemProperty 'va.projectDir', project.projectDir.absolutePath
+    useJUnitPlatform()
+    dependsOn(tasks.named("stageTestRuntime"))
+    testClassesDirs = files(new File(stagedTestRuntimeDir, "test"))
+    classpath = files(new File(stagedTestRuntimeDir, "test"), new File(stagedTestRuntimeDir, "main")) +
+            fileTree(new File(stagedTestRuntimeDir, "libs")) { include("*.jar") }
+}
+
+processResources {
+    def version = project.version
+    inputs.property "version", version
+    filesMatching("fabric.mod.json") {
+        filter { String line -> line.replace('${version}', version.toString()) }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = "UTF-8"
+}
+
+sourceSets.main.java {
+    // Retained locally for inspection; never compile or distribute obsolete placeholders.
+    exclude 'com/habitrain/vanillaoverride/test/**'
+    exclude 'com/habitrain/vanillaoverride/component/StalkerComponent.java'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    // Also exclude stale outputs retained from earlier incremental builds.
+    exclude 'com/habitrain/vanillaoverride/test/**'
+    exclude 'com/habitrain/vanillaoverride/component/StalkerComponent.class'
+    exclude 'com/habitrain/vanillaoverride/mixin/Diag*.class'
+    exclude 'com/habitrain/vanillaoverride/mixin/VanillaMixinPlugin.class'
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}
+
+// Copy release JAR into workspace dist/ (override with -PappletrainDistDir, fallback to build/release)
+def releaseOutputDir = providers.gradleProperty("appletrainDistDir")
+        .map { file(it) }
+        .orElse(rootProject.file("../../dist").isDirectory()
+                ? rootProject.file("../../dist")
+                : layout.buildDirectory.dir("release").get().asFile)
+
+tasks.register("copyReleaseJar", Copy) {
+    dependsOn(tasks.named("remapJar"))
+    outputs.upToDateWhen { false }
+    from(tasks.named("remapJar").flatMap { it.archiveFile })
+    into(releaseOutputDir)
+}
+
+tasks.named("assemble").configure {
+    dependsOn(tasks.named("copyReleaseJar"))
+}
+
+tasks.named("build").configure {
+    dependsOn(tasks.named("copyReleaseJar"))
+}
+
+publishing {
+    publications {
+        create("mavenJava", MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+
+    repositories {
+        mavenLocal()
+        def ghActor = System.getenv("GITHUB_ACTOR")
+        def ghToken = System.getenv("GITHUB_TOKEN")
+        if (ghActor && ghToken) {
+            def ghOwner = providers.gradleProperty("appletrainMavenOwner").orElse("Appletrain").get()
+            def ghRepo = providers.gradleProperty("appletrainMavenRepo").orElse("vanilla-override").get()
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/${ghOwner}/${ghRepo}")
+                credentials {
+                    username = ghActor
+                    password = ghToken
+                }
+            }
+        }
+    }
+}

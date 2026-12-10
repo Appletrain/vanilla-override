@@ -1,0 +1,37 @@
+{
+  "plugin": "com.habitrain.vanillaoverride.compat.VanillaMixinPlugin",
+  "required": true,
+  "package": "com.habitrain.vanillaoverride.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TemporaryWeaponDropMixin",
+    "TemporaryWeaponUseMixin",
+    "TemporaryWeaponContainerMixin",
+    "AbstractContainerMenuAccessor",
+    "ItemEntityPickupMixin",
+    "MercenaryContractArmorMixin",
+    "MercenaryComponentMixin",
+    "BloodFeudistComponentMixin",
+    "BoneStaffInfectionMixin",
+    "ShootingFrenzyAccessor",
+    "PortModifierDelayMixin",
+    "ExamplerFeeMixin",
+    "ShopEntryExamplerMixin",
+    "ExamplerEnergyMixin",
+    "ExamplerFeeMessageMixin",
+    "ExecutionerTargetScopeMixin",
+    "ExecutionerGunDropMixin",
+    "PsychoStopClearMixin",
+    "PsychoLifecycleMixin",
+    "FrenzyLifecycleMixin",
+    "PsychoGiveItemMixin",
+    "BrokenGunDropMixin",
+    "FrenzyStopRestoreMixin",
+    "ShopEffectTimingMixin",
+    "StalkerPlayerComponentMixin",
+    "BetterVigilanteLastStandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

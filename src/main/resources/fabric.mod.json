@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "vanilla_override",
+  "version": "${version}",
+  "name": "哈比列车原版职业修改",
+  "description": "对哈比列车原版职业的修改与增强",
+  "authors": [
+    "Mike"
+  ],
+  "license": "GPL-3.0-only",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.habitrain.vanillaoverride.VanillaOverrideMod"
+    ],
+    "client": [
+      "com.habitrain.vanillaoverride.VanillaOverrideModClient"
+    ],
+    "habitrain:role_extensions": [
+      "com.habitrain.vanillaoverride.VanillaRoleExtensions"
+    ],
+    "habitrain:role_client_extensions": [
+      "com.habitrain.vanillaoverride.client.VanillaOverrideHud"
+    ],
+    "cardinal-components": [
+      "com.habitrain.vanillaoverride.component.VanillaComponents"
+    ]
+  },
+  "mixins": [
+    "vanilla_override.mixins.json"
+  ],
+  "custom": {
+    "cardinal-components": [
+      "vanilla_override:delayer",
+      "vanilla_override:mercenary",
+      "vanilla_override:creeper",
+      "vanilla_override:undead_lord",
+      "vanilla_override:blood_feudist",
+      "vanilla_override:infection"
+    ]
+  },
+  "depends": {
+    "minecraft": "~1.21.1",
+    "fabricloader": ">=0.18.2",
+    "fabric-api": "*",
+    "habitrain_core": ">=2.1.0",
+    "starrailexpress": ">=5.0.0",
+    "habi_role_port": ">=1.1.0"
+  }
+}
