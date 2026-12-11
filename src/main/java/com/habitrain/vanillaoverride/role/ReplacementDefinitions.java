@@ -83,7 +83,7 @@ public final class ReplacementDefinitions {
                         .build())
                 .economy(RoleEconomyProfile.builder()
                         .live(() -> List.of(
-                                new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 130, ShopEntry.Type.WEAPON),
+                                new io.wifi.starrailexpress.game.KillerKnifeShopEntry(130),
                                 new ShopEntry(TMMItems.LOCKPICK.getDefaultInstance(), 130, ShopEntry.Type.TOOL)))
                         .build())
                 .skill(RoleSkillSpec.of(RoleSkill.skill(
@@ -117,8 +117,9 @@ public final class ReplacementDefinitions {
                         .live(() -> {
                             List<ShopEntry> out = new ArrayList<>();
                             for (ShopEntry entry : ShopContent.getDefaultKnifeEntries()) {
-                                if (entry.stack().is(TMMItems.KNIFE)) {
-                                    out.add(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), entry.price(), entry.type()));
+                                if (entry.stack().is(TMMItems.KNIFE)
+                                        && !(entry instanceof io.wifi.starrailexpress.game.KillerKnifeShopEntry)) {
+                                    out.add(new io.wifi.starrailexpress.game.KillerKnifeShopEntry(entry.price()));
                                 } else {
                                     out.add(entry);
                                 }
@@ -137,7 +138,7 @@ public final class ReplacementDefinitions {
                                     ? VanillaRoleService.toggleDelayerMarkOnLook(player)
                                     : VanillaRoleService.toggleDelayerMark(player, targetId);
                         }
-                ).cooldownSeconds(60).showOnHud(true).build()))
+                ).withTarget().cooldownSeconds(60).showOnHud(true).build()))
                 .book(VanillaRoleBooks.replacement("delayer"))
                 .maxSprintTime(Integer.MAX_VALUE)
                 .canSeeTime(true)

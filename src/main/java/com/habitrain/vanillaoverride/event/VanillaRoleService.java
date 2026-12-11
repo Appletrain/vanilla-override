@@ -271,6 +271,10 @@ public final class VanillaRoleService {
         Vec3 look = player.getLookAngle();
         for (ServerPlayer other : player.serverLevel().players()) {
             if (other == player || !GameUtils.isPlayerAliveAndSurvival(other)) continue;
+            if (com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, other.getUUID())
+                    || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, other)) {
+                continue;
+            }
             double dist = other.distanceToSqr(player);
             if (dist > 3.0D * 3.0D) continue;
             Vec3 toTarget = other.getEyePosition().subtract(eye).normalize();
@@ -558,7 +562,7 @@ public final class VanillaRoleService {
             }
             if (isMercenary(player) && !player.getInventory().contains(VanillaItems.MERCENARY_CONTRACT.getDefaultInstance())) {
                 ItemStack contract = VanillaItems.MERCENARY_CONTRACT.getDefaultInstance();
-                if (!player.addItem(contract)) player.drop(contract, false);
+                org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, contract);
             }
             VanillaComponents.BLOOD_FEUDIST.get(player).init();
             VanillaComponents.INFECTION.get(player).init();
@@ -771,7 +775,7 @@ public final class VanillaRoleService {
                 || !GameUtils.isPlayerAliveAndSurvival(target)
                 || employer.serverLevel() != mercenary.serverLevel() || target.serverLevel() != mercenary.serverLevel()) return false;
         var shop = SREPlayerShopComponent.KEY.maybeGet(mercenary).orElse(null);
-        if (shop == null || target.getInventory().getFreeSlot() < 0) return false;
+        if (shop == null || !io.wifi.starrailexpress.util.SREItemUtils.hasHotbarFreeSlot(target)) return false;
         component.setContractState(MercenaryComponent.ContractState.TASK_ACTIVE);
         component.setContractedTarget(targetId);
         component.setEmployer(employerId);
@@ -782,7 +786,7 @@ public final class VanillaRoleService {
         component.setPistolToken(token);
         ItemStack pistol = ExecutionerPistolItem.create(mercenary.getUUID(), employerId, employer.getName().getString(), targetId);
         CustomData.update(DataComponents.CUSTOM_DATA, pistol, tag -> tag.putUUID(ExecutionerPistolItem.CONTRACT_TOKEN, token));
-        target.addItem(pistol); // capacity validated before any contract/economy mutation
+        org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(target, pistol); // hotbar capacity validated before any mutation
         MercenaryNativeState.sync(mercenary);
         target.displayClientMessage(Component.translatable("message.vanilla_override.mercenary.target_warning").withStyle(ChatFormatting.RED), true);
         return true;
@@ -906,7 +910,7 @@ public final class VanillaRoleService {
         component.energy = 0;
         component.immunityUsed = true;
         ItemStack dagger = ModItems.STALKER_KNIFE.getDefaultInstance();
-        if (!player.addItem(dagger)) player.drop(dagger, false);
+        org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, dagger);
         player.displayClientMessage(Component.translatable("message.vanilla_override.stalker.phase2"), true);
         // 播放轻微音效来掩盖原版变身音效
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),

@@ -37,6 +37,8 @@ public final class DelayerRuntime {
         if (target == null || target == owner || target.serverLevel() != owner.serverLevel()
                 || !GameUtils.isPlayerAliveAndSurvival(target) || owner.distanceToSqr(target) > 9
                 || !owner.hasLineOfSight(target)) return false;
+        if (com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, id)
+                || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)) return false;
         if (id.equals(MARKS.get(new Mark(owner.serverLevel(), owner.getUUID())))) return false;
         detachOwner(owner);
         MARKS.put(new Mark(owner.serverLevel(), owner.getUUID()), id);

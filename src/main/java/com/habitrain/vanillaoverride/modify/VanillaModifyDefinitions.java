@@ -121,8 +121,8 @@ public final class VanillaModifyDefinitions {
                         if (!super.onBuy(player)) return false;
                         float roll = player.getRandom().nextFloat();
                         if (roll < 0.001f) {
-                            if (!player.addItem(VanillaItems.KILI_SUMMONER.getDefaultInstance()))
-                                player.drop(VanillaItems.KILI_SUMMONER.getDefaultInstance(), false);
+                            org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(
+                                    player, VanillaItems.KILI_SUMMONER.getDefaultInstance());
                         } else if (roll < 0.101f) {
                             ItemStack pigStick = new ItemStack(Items.CARROT_ON_A_STICK);
                             pigStick.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
@@ -131,7 +131,7 @@ public final class VanillaModifyDefinitions {
                             marker.putBoolean("vanilla_override_pig_summoner", true);
                             pigStick.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                                     net.minecraft.world.item.component.CustomData.of(marker));
-                            if (!player.addItem(pigStick)) player.drop(pigStick, false);
+                            org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, pigStick);
                         }
                         return true;
                     }
@@ -222,7 +222,7 @@ public final class VanillaModifyDefinitions {
                             && !FrenzyRevolver.isFrenzyActive(player);
                 }
             });
-            out.add(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 150, ShopEntry.Type.WEAPON));
+            out.add(new io.wifi.starrailexpress.game.KillerKnifeShopEntry(150));
             out.add(new ShopEntry(TMMItems.REVOLVER.getDefaultInstance(), 150, ShopEntry.Type.WEAPON));
             // 100 金币熄灯：全场 20 秒黑暗，个人冷却 60 秒（沿用刽子手原版熄灯时长）
             out.add(new ShopEntry(TMMItems.BLACKOUT.getDefaultInstance(), 100, ShopEntry.Type.TOOL) {
@@ -453,8 +453,9 @@ public final class VanillaModifyDefinitions {
                         if (entry.stack().is(VanillaItems.CAMERA_SHEARS)) {
                             hasShears = true;
                         }
-                        if (entry.stack().is(TMMItems.KNIFE)) {
-                            out.add(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), entry.price(), entry.type()));
+                        if (entry.stack().is(TMMItems.KNIFE)
+                                && !(entry instanceof io.wifi.starrailexpress.game.KillerKnifeShopEntry)) {
+                            out.add(new io.wifi.starrailexpress.game.KillerKnifeShopEntry(entry.price()));
                         } else {
                             out.add(entry);
                         }
@@ -485,7 +486,7 @@ public final class VanillaModifyDefinitions {
                 VanillaOverrideIds.id("mercenary_contract"), "skill.vanilla_override.mercenary.contract",
                 ctx -> VanillaRoleService.showMercenaryContractStatus(ctx.player())).showOnHud(true).build())))
         .shopTransform((original, server, resolvedEntries) -> List.of(
-            new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 150, ShopEntry.Type.WEAPON),
+            new io.wifi.starrailexpress.game.KillerKnifeShopEntry(150),
             new ShopEntry(VanillaItems.MERCENARY_CONTRACT.getDefaultInstance(), 0, ShopEntry.Type.TOOL),
             new ShopEntry(VanillaItems.MERCENARY_SHIELD.getDefaultInstance(), 100, ShopEntry.Type.TOOL) {
                 @Override public boolean canBuy(Player player) {
