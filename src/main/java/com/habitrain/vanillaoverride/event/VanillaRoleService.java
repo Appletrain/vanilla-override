@@ -373,6 +373,8 @@ public final class VanillaRoleService {
     public static boolean infectWithBoneWand(ServerPlayer owner, ServerPlayer target, ItemStack wand) {
         if (!isUndeadLord(owner) || owner == target
                 || !GameUtils.isPlayerAliveAndSurvival(target)
+                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, target.getUUID())
+                || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)
                 || !wand.is(VanillaItems.BONE_WAND)) return false;
         if (!addInfection(owner, target, 35.0D)) return false;
         wand.hurtAndBreak(1, owner, EquipmentSlot.MAINHAND);
@@ -750,7 +752,9 @@ public final class VanillaRoleService {
         var game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
         if (isMercenary(player) || game == null || !game.isRunning() || game.getRole(player) == null
                 || MercenaryContractItem.isSigned(stack) || clicked == player
-                || !GameUtils.isPlayerAliveAndSurvival(clicked)) return false;
+                || !GameUtils.isPlayerAliveAndSurvival(clicked)
+                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, clicked.getUUID())
+                || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, clicked)) return false;
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (shop == null || shop.balance < 50 || clicked.serverLevel() != player.serverLevel()
                 || !GameUtils.isPlayerAliveAndSurvival(player)) return false;
@@ -773,6 +777,8 @@ public final class VanillaRoleService {
         ServerPlayer target = mercenary.getServer().getPlayerList().getPlayer(targetId);
         if (employer == null || target == null || !GameUtils.isPlayerAliveAndSurvival(employer)
                 || !GameUtils.isPlayerAliveAndSurvival(target)
+                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(mercenary, target.getUUID())
+                || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(mercenary, target)
                 || employer.serverLevel() != mercenary.serverLevel() || target.serverLevel() != mercenary.serverLevel()) return false;
         var shop = SREPlayerShopComponent.KEY.maybeGet(mercenary).orElse(null);
         if (shop == null || !io.wifi.starrailexpress.util.SREItemUtils.hasHotbarFreeSlot(target)) return false;

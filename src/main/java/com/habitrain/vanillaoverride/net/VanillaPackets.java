@@ -58,7 +58,6 @@ public final class VanillaPackets {
     private static boolean onlineSurvivor(ServerPlayer player) {
         return player != null && player.getServer() != null
                 && player.getServer().getPlayerList().getPlayer(player.getUUID()) == player
-                && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                 && SREGameWorldComponent.KEY.maybeGet(player.level())
                     .map(game -> game.isRunning() && game.getRole(player) != null).orElse(false)
                 && GameUtils.isPlayerAliveAndSurvival(player);
