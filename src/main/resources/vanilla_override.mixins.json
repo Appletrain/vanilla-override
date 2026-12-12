@@ -29,6 +29,7 @@
     "FrenzyStopRestoreMixin",
     "ShopEffectTimingMixin",
     "StalkerPlayerComponentMixin",
+    "StalkerAttackMixin",
     "BetterVigilanteLastStandMixin"
   ],
   "injectors": {

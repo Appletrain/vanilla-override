@@ -15,17 +15,14 @@ import com.habitrain.vanillaoverride.item.MercenaryContractItem;
 import com.habitrain.vanillaoverride.item.VanillaItems;
 import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
 import com.habitrain.vanillaoverride.role.ReplacementRoleGuards;
-import com.habitrain.vanillaoverride.role.ReplacementDefinitions;
 import com.habitrain.vanillaoverride.role.VanillaRoleAccess;
 import org.agmas.noellesroles.role.ModRoles;
+import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
-import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.content.item.RevolverItem;
 import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
-import io.wifi.starrailexpress.event.OnDeathWithBody;
-import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.event.OnGameTrueStarted;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
@@ -36,13 +33,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,23 +51,17 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import org.agmas.noellesroles.init.ModItems;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -86,10 +75,8 @@ public final class VanillaRoleService {
     private static final int DELAYER_TEMP_LIFE_TICKS = 15 * 20;
     private static final int CREEPER_GUN_FUSE_TICKS = 3 * 20;
     private static final int CREEPER_MANUAL_FUSE_TICKS = 6 * 20;
-    private static final int MERCENARY_CONTRACT_COOLDOWN_TICKS = 90 * 20;
     /** 刽子手疯魔期间左轮冷却：3.75 秒。 */
     private static final int FRENZY_REVOLVER_COOLDOWN_TICKS = 75;
-    private static final int UNDEAD_LIFETIME_TICKS = 90 * 20;
     private static final String PIG_SUMMONER_MARKER = "vanilla_override_pig_summoner";
     private static final String KILI_PIG_TAG = "vanilla_override.kili_pig";
     private static final Map<ServerLevel, Long> BLOOD_NEXT_CHECK = new HashMap<>();
@@ -154,7 +141,6 @@ public final class VanillaRoleService {
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!(player instanceof ServerPlayer serverPlayer) || world.isClientSide) return InteractionResult.PASS;
-            if (entity instanceof PlayerBodyEntity body && reviveCorpse(serverPlayer, body)) return InteractionResult.SUCCESS;
             if (entity instanceof ServerPlayer target && useMercenaryContract(serverPlayer, hand, target)) {
                 return InteractionResult.SUCCESS;
             }
@@ -227,18 +213,46 @@ public final class VanillaRoleService {
                     return InteractionResult.SUCCESS;
                 return InteractionResult.FAIL;
             }
-            if (isStalker(attacker) && isStalkerDagger(attacker.getItemInHand(hand))
-                    && (stalkerPhase(attacker) >= 2 || isStalkerPsychoMode(attacker))) {
-                if (attacker.getCooldowns().isOnCooldown(attacker.getItemInHand(hand).getItem())) return InteractionResult.FAIL;
-                int cooldownTicks = isStalkerPsychoMode(attacker) ? 40 : 200;
-                org.agmas.noellesroles.content.item.StalkerKnifeItem.performDashOnHit(world, attacker, target);
-                GameUtils.killPlayer(target, true, attacker, GameConstants.DeathReasons.STALKER_EXECUTION);
-                attacker.getCooldowns().addCooldown(attacker.getItemInHand(hand).getItem(), cooldownTicks);
-                attacker.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20, 0, false, false, false));
-                return InteractionResult.SUCCESS;
-            }
             return InteractionResult.PASS;
         });
+    }
+
+    /**
+     * 潜行者双刀左键刺杀入口（由 {@code StalkerAttackMixin} 在上游 {@code StalkerLeftClickKillMixin} 之前调用）：
+     * 支持三阶段突进模式保留二阶段左键刺杀、疯魔 2 秒冷却、普通 10 秒冷却以及主副手独立冷却自动择刀。
+     */
+    public static boolean handleStalkerLeftClickAttack(ServerPlayer attacker, Entity entity) {
+        if (SRE.isLobby || !(entity instanceof ServerPlayer victim)) return false;
+        if (!isStalker(attacker) || !GameUtils.isPlayerAliveAndSurvival(victim)) return false;
+        if (attacker.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME)
+                || attacker.hasEffect(org.agmas.noellesroles.init.ModEffects.USED_BANED)) {
+            return false;
+        }
+        if (stalkerPhase(attacker) < 2 && !isStalkerPsychoMode(attacker)) return false;
+        ItemStack mainHand = attacker.getMainHandItem();
+        ItemStack offHand = attacker.getOffhandItem();
+        boolean mainDagger = isStalkerDagger(mainHand);
+        boolean offDagger = isStalkerDagger(offHand);
+        if (!mainDagger && !offDagger) return false;
+
+        ItemStack chosen = null;
+        if (mainDagger && !attacker.getCooldowns().isOnCooldown(mainHand.getItem())) {
+            chosen = mainHand;
+        } else if (offDagger && !attacker.getCooldowns().isOnCooldown(offHand.getItem())) {
+            chosen = offHand;
+        }
+        if (chosen == null) {
+            return true;
+        }
+        if (isMercenary(victim)) {
+            VanillaComponents.MERCENARY.get(victim).addRetaliate(attacker.getUUID());
+        }
+        int cooldownTicks = isStalkerPsychoMode(attacker) ? 40 : 200;
+        org.agmas.noellesroles.content.item.StalkerKnifeItem.performDashOnHit(attacker.level(), attacker, victim);
+        GameUtils.killPlayer(victim, true, attacker, GameConstants.DeathReasons.STALKER_EXECUTION);
+        attacker.getCooldowns().addCooldown(chosen.getItem(), cooldownTicks);
+        attacker.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20, 0, false, false, false));
+        return true;
     }
 
     public static boolean toggleDelayerMarkOnLook(ServerPlayer player) {
@@ -335,22 +349,6 @@ public final class VanillaRoleService {
         if (!isStalker(player)) return 0;
         var comp = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
         return comp != null ? comp.phase : 0;
-    }
-
-    public static boolean observeStalkerCrowd(ServerPlayer player) {
-        if (!isStalker(player)) return false;
-        var component = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
-        if (component == null || component.phase != 1) return false;
-        int nearby = 0;
-        for (ServerPlayer other : player.serverLevel().players()) {
-            if (other != player && GameUtils.isPlayerAliveAndSurvival(other)
-                    && other.distanceToSqr(player) <= 6.0D * 6.0D) nearby++;
-        }
-        if (nearby < 2) return false;
-        component.energy = Math.min(component.ph1_energy_need, component.energy + Math.min(30, nearby * 8));
-        if (component.energy >= component.ph1_energy_need) advanceStalkerToHunt(player, component);
-        component.sync();
-        return true;
     }
 
     public static boolean canChargeStalkerDagger(ServerPlayer player) {
@@ -850,32 +848,6 @@ public final class VanillaRoleService {
         }
     }
 
-    private static boolean reviveCorpse(ServerPlayer owner, PlayerBodyEntity body) {
-        if (!isUndeadLord(owner) || body.isCorrupted()) return false;
-        var bodyComp = io.wifi.starrailexpress.cca.PlayerBodyEntityComponent.KEY.maybeGet(body).orElse(null);
-        if (bodyComp != null && bodyComp.isFakeBody) return false;
-        var ability = io.wifi.starrailexpress.cca.SREAbilityPlayerComponent.KEY.maybeGet(owner).orElse(null);
-        if (ability != null && ability.hasCooldown()) return false;
-        if (!UndeadRuntime.spawn(owner, body.position())) return false;
-        if (ability != null) {
-            ability.setCooldown(resolveUndeadLordReviveCooldownTicks());
-        }
-        body.discard();
-        return true;
-    }
-
-    private static int resolveUndeadLordReviveCooldownTicks() {
-        try {
-            Object instance = org.agmas.noellesroles.config.NoellesRolesConfig.HANDLER.getClass()
-                    .getMethod("instance").invoke(org.agmas.noellesroles.config.NoellesRolesConfig.HANDLER);
-            if (instance instanceof org.agmas.noellesroles.config.NoellesRolesConfig cfg) {
-                return Math.max(0, cfg.undeadLordReviveCooldownSeconds) * 20;
-            }
-        } catch (Throwable ignored) {
-        }
-        return 45 * 20;
-    }
-
     private static boolean spawnUndead(ServerPlayer owner, Vec3 position, String name) {
         return isUndeadLord(owner) && UndeadRuntime.spawn(owner, position);
     }
@@ -910,20 +882,7 @@ public final class VanillaRoleService {
         if (time != null) time.addTime(20 * 20);
     }
 
-    private static void advanceStalkerToHunt(ServerPlayer player,
-            org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent component) {
-        component.phase = 2;
-        component.energy = 0;
-        component.immunityUsed = true;
-        ItemStack dagger = ModItems.STALKER_KNIFE.getDefaultInstance();
-        org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, dagger);
-        player.displayClientMessage(Component.translatable("message.vanilla_override.stalker.phase2"), true);
-        // 播放轻微音效来掩盖原版变身音效
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.UI_BUTTON_CLICK, SoundSource.PLAYERS, 0.1F, 1.0F);
-    }
-
-    private static void advanceStalkerToExecution(ServerPlayer player,
+    public static void advanceStalkerToExecution(ServerPlayer player,
             org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent component) {
         component.phase = 3;
         component.phase3Timer = 2400;
@@ -961,7 +920,9 @@ public final class VanillaRoleService {
                 || reason.equals(GameConstants.DeathReasons.DERRINGER)
                 || reason.equals(GameConstants.DeathReasons.SNIPER_RIFLE)
                 || reason.equals(GameConstants.DeathReasons.SHORT_SHOTGUN)
-                || reason.equals(GameConstants.DeathReasons.PUPPETEER_GUN);
+                || reason.equals(GameConstants.DeathReasons.PUPPETEER_GUN)
+                || reason.equals(GameConstants.DeathReasons.ZERO_ONE_FIVE)
+                || reason.equals(GameConstants.DeathReasons.EXECUTE);
     }
 
     private static boolean isStalkerDagger(ItemStack stack) {
@@ -1066,12 +1027,6 @@ public final class VanillaRoleService {
         // 疯魔中掉线：本事件早于 ServerPlayer#save，在这里收掉疯魔左轮就不会写进存档
         FrenzyRevolver.strip(player);
     }
-
-    private static void removeMarkRelation(ServerPlayer owner, boolean cancelTempLife) {
-        DelayerRuntime.detachOwner(owner);
-    }
-
-
 
     private static void clearLevel(ServerLevel level) {
         PsychoRuntime.clear(level);

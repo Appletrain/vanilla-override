@@ -29,6 +29,8 @@ class ProductionBoundaryTest {
         var frenzy = PortModifierDelayMixinTest.read("org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent");
         assertTrue(frenzy.fields.stream().anyMatch(f -> f.name.equals("savedMainhandItem")
                 && f.desc.equals("Lnet/minecraft/world/item/ItemStack;")));
+        assertTrue(frenzy.fields.stream().anyMatch(f -> f.name.equals("savedMainhandSlot")
+                && f.desc.equals("I")));
     }
 
     @Test void frenzyAndPistolUseNormalDeathPathNeverForceKill() throws Exception {
@@ -40,15 +42,18 @@ class ProductionBoundaryTest {
     }
 
     @Test void gameplayAdaptersTargetExistingNativeMethods() throws Exception {
-        for (String name : new String[]{"MercenaryComponentMixin", "StalkerPlayerComponentMixin", "ExamplerEnergyMixin",
-                "BloodFeudistComponentMixin", "PsychoLifecycleMixin", "FrenzyLifecycleMixin", "TemporaryWeaponUseMixin"}) {
+        for (String name : new String[]{"MercenaryComponentMixin", "StalkerPlayerComponentMixin", "StalkerAttackMixin",
+                "ExamplerEnergyMixin", "BloodFeudistComponentMixin", "PsychoLifecycleMixin",
+                "FrenzyLifecycleMixin", "FrenzyStopRestoreMixin", "TemporaryWeaponUseMixin"}) {
             var node = PortModifierDelayMixinTest.read("com/habitrain/vanillaoverride/mixin/" + name);
             String targetName = switch (name) {
                 case "MercenaryComponentMixin" -> "org/agmas/noellesroles/game/roles/neutral/mercenary/MercenaryPlayerComponent";
                 case "StalkerPlayerComponentMixin" -> "org/agmas/noellesroles/game/roles/killer/stalker/StalkerPlayerComponent";
+                case "StalkerAttackMixin" -> "net/minecraft/server/level/ServerPlayer";
                 case "BloodFeudistComponentMixin" -> "org/agmas/noellesroles/game/roles/killer/blood_feudist/BloodFeudistPlayerComponent";
                 case "PsychoLifecycleMixin" -> "io/wifi/starrailexpress/cca/SREPlayerPsychoComponent";
-                case "FrenzyLifecycleMixin" -> "org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent";
+                case "FrenzyLifecycleMixin", "FrenzyStopRestoreMixin" ->
+                        "org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent";
                 case "TemporaryWeaponUseMixin" -> "io/wifi/starrailexpress/network/original/GunShootPayload$Receiver";
                 default -> "io/wifi/starrailexpress/cca/SREAbilityPlayerComponent";
             };
@@ -56,11 +61,16 @@ class ProductionBoundaryTest {
             for (var method : node.methods) {
                 if (method.visibleAnnotations == null) continue;
                 for (var annotation : method.visibleAnnotations) {
-                    if (!annotation.desc.endsWith("/Inject;")) continue;
+                    if (!annotation.desc.endsWith("/Inject;") && !annotation.desc.endsWith("/WrapMethod;")) continue;
                     int index = annotation.values.indexOf("method");
-                    @SuppressWarnings("unchecked") var selectors = (java.util.List<String>) annotation.values.get(index + 1);
+                    Object raw = annotation.values.get(index + 1);
+                    @SuppressWarnings("unchecked")
+                    var selectors = raw instanceof java.util.List<?> list
+                            ? (java.util.List<String>) list
+                            : java.util.List.of((String) raw);
                     for (String selector : selectors) assertTrue(target.methods.stream()
-                            .anyMatch(m -> selector.equals(m.name) || selector.equals(m.name + m.desc)), selector);
+                            .anyMatch(m -> selector.equals(m.name) || selector.equals(m.name + m.desc)),
+                            name + " -> " + selector);
                 }
             }
         }

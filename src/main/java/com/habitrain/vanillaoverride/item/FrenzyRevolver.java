@@ -43,6 +43,8 @@ public final class FrenzyRevolver {
 
     /** 打在 {@code minecraft:custom_data} 上的标记，用于精确识别本模组发出的疯魔左轮。 */
     private static final String MARKER = "vanilla_override_frenzy_revolver";
+    /** 上游 5.0.0 {@code ShootingFrenzyPlayerComponent} 为空手/非枪手发放的临时疯魔左轮标记。 */
+    private static final String UPSTREAM_FRENZY_MARKER = "sre_frenzy_temp_gun";
 
     /**
      * 本次疯魔已被本模组接管的玩家。
@@ -69,6 +71,13 @@ public final class FrenzyRevolver {
         return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 .copyTag()
                 .getBoolean(MARKER);
+    }
+
+    public static boolean isUpstreamFrenzyGun(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag()
+                .getBoolean(UPSTREAM_FRENZY_MARKER);
     }
 
     /**
@@ -200,8 +209,16 @@ public final class FrenzyRevolver {
         int removed = 0;
         var inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (isFrenzyRevolver(inventory.getItem(slot))) {
+            ItemStack item = inventory.getItem(slot);
+            if (isFrenzyRevolver(item) || isUpstreamFrenzyGun(item)) {
                 inventory.setItem(slot, ItemStack.EMPTY);
+                removed++;
+            }
+        }
+        if (player.containerMenu != null) {
+            ItemStack carried = player.containerMenu.getCarried();
+            if (isFrenzyRevolver(carried) || isUpstreamFrenzyGun(carried)) {
+                player.containerMenu.setCarried(ItemStack.EMPTY);
                 removed++;
             }
         }
@@ -245,11 +262,12 @@ public final class FrenzyRevolver {
         ItemStack stash = saved.vanillaOverride$getSavedMainhand();
         // Transfer ownership before changing inventory; native stop cannot copy it a second time.
         saved.vanillaOverride$setSavedMainhand(ItemStack.EMPTY);
-        if (FrenzyInventoryRules.preserveInitialHand(frenzy.inFrenzy, first,
-                stash.isEmpty(), isFrenzyRevolver(hand))) {
+        saved.vanillaOverride$setSavedMainhandSlot(-1);
+        if (FrenzyInventoryRules.preserveInitialHand(first,
+                stash.isEmpty(), isFrenzyRevolver(hand), isUpstreamFrenzyGun(hand))) {
             stash = hand.copy();
         }
-        ItemStack rescue = (!first && !hand.isEmpty() && !isFrenzyRevolver(hand))
+        ItemStack rescue = (!first && !hand.isEmpty() && !isFrenzyRevolver(hand) && !isUpstreamFrenzyGun(hand))
                 ? hand.copy()
                 : ItemStack.EMPTY;
 

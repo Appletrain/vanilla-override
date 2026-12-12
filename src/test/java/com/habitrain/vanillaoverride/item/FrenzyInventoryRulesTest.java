@@ -4,16 +4,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FrenzyInventoryRulesTest {
-    @Test void nativeEmptyHandNeverLaundersTheGeneratedGun() {
-        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, true, true, false));
-        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, true, false, false));
+    @Test void upstreamTaggedFrenzyGunIsNeverLaunderedAsOwnedLoot() {
+        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, true, false, true));
+        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, false, false, true));
     }
 
-    @Test void genericPsychoPreservesOwnedHandExactlyOnFirstApplication() {
-        assertTrue(FrenzyInventoryRules.preserveInitialHand(false, true, true, false));
-        assertFalse(FrenzyInventoryRules.preserveInitialHand(false, false, true, false));
+    @Test void ownedMainhandRevolverOrItemIsPreservedOnFirstApplication() {
+        // Shop frenzy with player's own 150g untagged Revolver in main hand (upstream leaves savedMainhandItem EMPTY)
+        assertTrue(FrenzyInventoryRules.preserveInitialHand(true, true, false, false));
+        // Subsequent invariant repair ticks never re-run initial hand preservation
         assertFalse(FrenzyInventoryRules.preserveInitialHand(false, true, false, false));
-        assertFalse(FrenzyInventoryRules.preserveInitialHand(false, true, true, true));
+        // Non-gun item already stashed by upstream in savedMainhandItem is not copied twice
+        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, false, false, false));
+        // Our own tagged FrenzyRevolver is never treated as player-owned gear
+        assertFalse(FrenzyInventoryRules.preserveInitialHand(true, true, true, false));
     }
 
     @Test void backpackNeverIncludesArmorOrOffhand() {

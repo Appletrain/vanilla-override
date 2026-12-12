@@ -155,12 +155,6 @@ tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
 }
 
-sourceSets.main.java {
-    // Retained locally for inspection; never compile or distribute obsolete placeholders.
-    exclude 'com/habitrain/vanillaoverride/test/**'
-    exclude 'com/habitrain/vanillaoverride/component/StalkerComponent.java'
-}
-
 java {
     withSourcesJar()
     sourceCompatibility = JavaVersion.VERSION_21
@@ -168,10 +162,6 @@ java {
 }
 
 jar {
-    // Also exclude stale outputs retained from earlier incremental builds.
-    exclude 'com/habitrain/vanillaoverride/test/**'
-    exclude 'com/habitrain/vanillaoverride/component/StalkerComponent.class'
-    exclude 'com/habitrain/vanillaoverride/mixin/Diag*.class'
     exclude 'com/habitrain/vanillaoverride/mixin/VanillaMixinPlugin.class'
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }

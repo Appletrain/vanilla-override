@@ -44,6 +44,17 @@ public abstract class StalkerPlayerComponentMixin implements StalkerComponentAcc
         }
     }
 
+    @Inject(method = "checkPhaseAdvance", at = @At("HEAD"), cancellable = true)
+    private void vanillaOverride$phase2AdvanceByKillsOnly(CallbackInfo ci) {
+        var self = (StalkerPlayerComponent)(Object)this;
+        if (self.getPlayer() instanceof ServerPlayer sp && VanillaRoleService.isStalker(sp) && self.phase == 2) {
+            if (self.phase2Kills >= self.ph2_kill_need) {
+                VanillaRoleService.advanceStalkerToExecution(sp, self);
+            }
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "regressToPhase2", at = @At("HEAD"), cancellable = true)
     private void vanillaOverride$keepExecutionPhase(CallbackInfo ci) {
         var self = (StalkerPlayerComponent)(Object)this;

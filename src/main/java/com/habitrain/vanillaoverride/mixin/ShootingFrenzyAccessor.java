@@ -9,4 +9,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ShootingFrenzyAccessor {
     @Accessor("savedMainhandItem") ItemStack vanillaOverride$getSavedMainhand();
     @Accessor("savedMainhandItem") void vanillaOverride$setSavedMainhand(ItemStack value);
+    @Accessor("savedMainhandSlot") void vanillaOverride$setSavedMainhandSlot(int value);
 }
