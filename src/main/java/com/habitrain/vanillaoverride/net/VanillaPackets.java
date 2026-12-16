@@ -33,6 +33,7 @@ public final class VanillaPackets {
     public static void register() {
         PayloadTypeRegistry.playC2S().register(ExecutionerPistolShootPayload.ID, ExecutionerPistolShootPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StalkerDashPayload.ID, StalkerDashPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(RedNavyMusicPayload.ID, RedNavyMusicPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ExecutionerPistolShootPayload.ID, (payload, context) ->
                 context.server().execute(() -> {
                     if (acquire(context.player())) handleExecutionerPistol(context.player(), payload);

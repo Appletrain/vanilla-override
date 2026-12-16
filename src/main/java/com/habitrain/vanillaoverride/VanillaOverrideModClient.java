@@ -8,6 +8,7 @@ public final class VanillaOverrideModClient implements ClientModInitializer {
     public void onInitializeClient() {
         // Role HUD content is registered through Core's role_client_extensions entrypoint.
         VanillaOverrideKeybinds.register();
+        com.habitrain.vanillaoverride.client.RedNavyClientMusic.register();
         com.habitrain.vanillaoverride.item.ExecutionerPistolItem.installClientFire(player -> {
             var hit = io.wifi.starrailexpress.content.item.RevolverItem.getGunTarget(player);
             int id = hit instanceof net.minecraft.world.phys.EntityHitResult entityHit ? entityHit.getEntity().getId() : -1;

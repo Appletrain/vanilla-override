@@ -105,6 +105,7 @@ public final class VanillaRoleService {
 
             BLOOD_NEXT_CHECK.clear();
             OwnedRoleEffects.clear();
+            RedNavyMusicService.clearAll();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             PsychoRuntime.stop(server);
@@ -112,6 +113,7 @@ public final class VanillaRoleService {
             FrenzyRevolver.clearApplied();
             BLOOD_NEXT_CHECK.clear();
             OwnedRoleEffects.clear();
+            RedNavyMusicService.clearAll();
         });
         ServerTickEvents.END_SERVER_TICK.register(VanillaRoleService::tickServer);
         io.wifi.starrailexpress.event.OnGiveKillerBalance.EVENT.register((victim, killer, deathReason) -> {
@@ -130,6 +132,9 @@ public final class VanillaRoleService {
             ItemStack gun = shooter.getMainHandItem();
             if (!gun.is(io.wifi.starrailexpress.index.tag.TMMItemTags.GUNS)) return;
             shooter.getCooldowns().addCooldown(gun.getItem(), FRENZY_REVOLVER_COOLDOWN_TICKS);
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            if (handler.player instanceof ServerPlayer sp) RedNavyMusicService.syncToPlayer(sp);
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             if (handler.player instanceof ServerPlayer sp) clearPlayerState(sp);
@@ -596,6 +601,9 @@ public final class VanillaRoleService {
         }
         tickBloodPickupCheck(level, gameTime);
         OldManMounts.tick(level);
+        if (gameTime % 10L == 0L) {
+            RedNavyMusicService.refresh(level);
+        }
     }
 
     /**
@@ -1033,6 +1041,7 @@ public final class VanillaRoleService {
         DelayerRuntime.clear(level);
         UndeadRuntime.clear(level);
         OldManMounts.clear(level);
+        RedNavyMusicService.clearLevel(level);
         BLOOD_NEXT_CHECK.remove(level);
 
         for (ServerPlayer player : level.players()) {
