@@ -1,5 +1,7 @@
 package com.habitrain.vanillaoverride.event;
 
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+
 import com.habitrain.vanillaoverride.component.BloodFeudistComponent;
 import com.habitrain.vanillaoverride.component.CreeperComponent;
 import com.habitrain.vanillaoverride.component.DelayerComponent;
@@ -293,12 +295,12 @@ public final class VanillaRoleService {
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (!component.isPrimed()) {
             if (shop == null || shop.balance < 300) return false;
-            shop.addToBalance(-300);
+            shop.award(-300, LedgerCategory.MODIFIER_EFFECT);
             component.startPrime(CREEPER_MANUAL_FUSE_TICKS, 5.0F, false);
             return true;
         }
         if (shop == null || shop.balance < 75) return false;
-        shop.addToBalance(-75);
+        shop.award(-75, LedgerCategory.MODIFIER_EFFECT);
         component.setExplosionRadius(6.0F);
         component.setPrimeTime(1);
         return true;
@@ -708,7 +710,7 @@ public final class VanillaRoleService {
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (shop == null || shop.balance < 50 || clicked.serverLevel() != player.serverLevel()
                 || !GameUtils.isPlayerAliveAndSurvival(player)) return false;
-        shop.addToBalance(-50);
+        shop.award(-50, LedgerCategory.MODIFIER_EFFECT);
         MercenaryContractItem.sign(stack, player.getUUID(), player.getName().getString(),
                 clicked.getUUID(), clicked.getName().getString());
         player.displayClientMessage(Component.translatable("message.vanilla_override.mercenary.contract_signed"), true);
@@ -737,7 +739,7 @@ public final class VanillaRoleService {
         component.setEmployer(employerId);
         component.setEmployed(true);
         component.clearShieldLayers();
-        shop.addToBalance(50);
+        shop.award(50, LedgerCategory.MODIFIER_EFFECT);
         UUID token = UUID.randomUUID();
         component.setPistolToken(token);
         ItemStack pistol = ExecutionerPistolItem.create(mercenary.getUUID(), employerId, employer.getName().getString(), targetId);
@@ -842,8 +844,8 @@ public final class VanillaRoleService {
             if (shop == null) continue;
             int previous = component.getProgress();
             component.addProgress();
-            shop.addToBalance(100);
-            if (previous < 3 && component.getProgress() >= 3) shop.addToBalance(150);
+            shop.award(100, LedgerCategory.MODIFIER_EFFECT);
+            if (previous < 3 && component.getProgress() >= 3) shop.award(150, LedgerCategory.MODIFIER_EFFECT);
         }
     }
 

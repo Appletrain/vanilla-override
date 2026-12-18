@@ -1,5 +1,7 @@
 package com.habitrain.vanillaoverride.modify;
 
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+
 import com.habitrain.core.api.role.v2.RoleExtensionRegistrar;
 import com.habitrain.core.api.role.v2.RoleKey;
 import com.habitrain.core.api.role.v2.book.RoleBookPatch;
@@ -295,7 +297,7 @@ public final class VanillaModifyDefinitions {
             return false;
         }
 
-        shop.addToBalance(-5);
+        shop.award(-5, LedgerCategory.MODIFIER_EFFECT);
         player.displayClientMessage(
                 Component.translatable("message.vanilla_override.executioner.retargeted")
                         .withStyle(ChatFormatting.GREEN),

@@ -1,5 +1,7 @@
 package com.habitrain.vanillaoverride.event;
 
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.server.level.ServerLevel;
@@ -103,7 +105,7 @@ public final class UndeadRuntime {
         if (shop == null) return false;
         var selected = GatherTransaction.purchase(valid, undead -> undead.isAlive()
                         && undead.getRemainingLifetime() > 0 && undead.level() == owner.level()
-                        && owner.getUUID().equals(undead.getOwnerUuid()), shop.balance, shop::addToBalance);
+                        && owner.getUUID().equals(undead.getOwnerUuid()), shop.balance, delta -> shop.award(delta, LedgerCategory.MODIFIER_EFFECT));
         if (selected.isEmpty()) return false;
         for (int i = 0; i < selected.size(); i++) {
             double angle = 2 * Math.PI * i / selected.size();
