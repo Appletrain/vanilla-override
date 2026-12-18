@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.event;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import com.habitrain.vanillaoverride.component.VanillaComponents;
 import com.habitrain.vanillaoverride.role.ReplacementRoleGuards;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
@@ -35,7 +36,7 @@ public final class DelayerRuntime {
         if (!ReplacementRoleGuards.isDelayer(owner) || !running(owner.serverLevel()) || id == null) return false;
         ServerPlayer target = owner.getServer().getPlayerList().getPlayer(id);
         if (target == null || target == owner || target.serverLevel() != owner.serverLevel()
-                || !GameUtils.isPlayerAliveAndSurvival(target) || owner.distanceToSqr(target) > 9
+                || !PlayerParticipation.isActive(target) || owner.distanceToSqr(target) > 9
                 || !owner.hasLineOfSight(target)) return false;
         if (com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, id)
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)) return false;
@@ -90,7 +91,7 @@ public final class DelayerRuntime {
             ServerPlayer target = server.getPlayerList().getPlayer(e.getValue());
             boolean invalid = owner == null || target == null || !running(e.getKey().level)
                     || owner.serverLevel() != e.getKey().level || target.serverLevel() != e.getKey().level
-                    || !ReplacementRoleGuards.isDelayer(owner) || !GameUtils.isPlayerAliveAndSurvival(target);
+                    || !ReplacementRoleGuards.isDelayer(owner) || !PlayerParticipation.isActive(target);
             if (invalid) {
                 if (owner != null) VanillaComponents.DELAYER.maybePeek(owner).ifPresent(state -> state.setMarkedTarget(null));
                 if (target != null) OwnedRoleEffects.release(target, "delayer:" + e.getKey().owner, MobEffects.GLOWING);

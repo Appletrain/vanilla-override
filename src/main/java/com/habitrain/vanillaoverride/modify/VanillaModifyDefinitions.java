@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.modify;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import com.habitrain.core.api.role.v2.RoleExtensionRegistrar;
@@ -217,7 +218,7 @@ public final class VanillaModifyDefinitions {
                     if (!super.canBuy(player)) return false;
                     // 双向判定：走 /tmm:game psycho 等通用路径进入疯魔时也不能重复购买
                     return com.habitrain.vanillaoverride.role.VanillaRoleAccess.hasModifiedRole(player, EXECUTIONER)
-                            && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player)
+                            && PlayerParticipation.isActive(player)
                             && !player.getCooldowns().isOnCooldown(TMMItems.PSYCHO_MODE)
                             && !FrenzyRevolver.isFrenzyActive(player);
                 }
@@ -548,7 +549,7 @@ public final class VanillaModifyDefinitions {
                         @Override
                         public boolean canBuy(@NotNull Player player) {
                             if (!com.habitrain.vanillaoverride.role.VanillaRoleAccess.hasModifiedRole(player, BLOOD_FEUDIST)
-                                    || !io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player)
+                                    || !PlayerParticipation.isActive(player)
                                     || !super.canBuy(player) || !entry.canBuy(player)) return false;
                             var pc = io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.maybeGet(player).orElse(null);
                             return pc != null && pc.psychoTicks <= 0;

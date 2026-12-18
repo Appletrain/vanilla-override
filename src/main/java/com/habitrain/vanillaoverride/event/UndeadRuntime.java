@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.event;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -64,7 +65,7 @@ public final class UndeadRuntime {
     private static boolean activeOwner(ServerPlayer owner) {
         return owner != null && com.habitrain.vanillaoverride.role.VanillaRoleAccess.hasModifiedRole(owner,
                 com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions.UNDEAD_LORD)
-                && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(owner);
+                && PlayerParticipation.isActive(owner);
     }
 
     public static boolean spawn(ServerPlayer owner, Vec3 position) {

@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.net;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import com.habitrain.vanillaoverride.component.VanillaComponents;
 import com.habitrain.vanillaoverride.event.VanillaRoleService;
 import com.habitrain.vanillaoverride.item.ExecutionerPistolItem;
@@ -61,7 +62,7 @@ public final class VanillaPackets {
                 && player.getServer().getPlayerList().getPlayer(player.getUUID()) == player
                 && SREGameWorldComponent.KEY.maybeGet(player.level())
                     .map(game -> game.isRunning() && game.getRole(player) != null).orElse(false)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
 
     private static void handleExecutionerPistol(ServerPlayer shooter, ExecutionerPistolShootPayload payload) {
@@ -94,7 +95,7 @@ public final class VanillaPackets {
                 victim.distanceToSqr(shooter), aimsAt(shooter, victim));
         PistolAuthority.fire(shot,
                 () -> GameUtils.killPlayer(victim, true, shooter, GameConstants.DeathReasons.EXECUTE),
-                () -> GameUtils.isPlayerAliveAndSurvival(victim), () -> {
+                () -> PlayerParticipation.isActive(victim), () -> {
                     contract.setPistolToken(null);
                     stack.shrink(1); // exactly one successful use, including creative-forged stacks
                     shooter.getCooldowns().addCooldown(VanillaItems.EXECUTIONER_PISTOL, 75);

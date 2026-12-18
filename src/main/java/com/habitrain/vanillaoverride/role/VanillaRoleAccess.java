@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.role;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import com.habitrain.core.api.role.v2.EffectiveRole;
 import com.habitrain.core.api.role.v2.RoleCatalogApi;
 import com.habitrain.core.api.role.v2.RoleKey;
@@ -57,7 +58,7 @@ public final class VanillaRoleAccess {
     public static boolean hasLiveRole(ServerPlayer player, ResourceLocation targetId,
                                       ResourceLocation replacementId) {
         return hasRole(player, targetId, replacementId)
-                && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
 
     public static boolean hasRole(ServerPlayer player, ResourceLocation targetId,

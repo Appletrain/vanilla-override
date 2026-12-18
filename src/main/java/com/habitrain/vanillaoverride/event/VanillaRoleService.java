@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.event;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import com.habitrain.vanillaoverride.component.BloodFeudistComponent;
@@ -19,7 +20,7 @@ import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
 import com.habitrain.vanillaoverride.role.ReplacementRoleGuards;
 import com.habitrain.vanillaoverride.role.VanillaRoleAccess;
 import org.agmas.noellesroles.role.ModRoles;
-import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.role.RoleRuntime;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -169,12 +170,12 @@ public final class VanillaRoleService {
                     || !game.isRole(sp, ModRoles.NINJA)) {
                 return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.PASS, used);
             }
-            if (!GameUtils.isPlayerAliveAndSurvival(sp) || sp.getCooldowns().isOnCooldown(used.getItem())) {
+            if (!PlayerParticipation.isActive(sp) || sp.getCooldowns().isOnCooldown(used.getItem())) {
                 return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.FAIL, used);
             }
             int duration = 10 * 20;
             for (var p : world.players()) {
-                if (p instanceof ServerPlayer target && GameUtils.isPlayerAliveAndSurvival(target)) {
+                if (p instanceof ServerPlayer target && PlayerParticipation.isActive(target)) {
                     target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, duration, 0, false, false, true));
                     target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration, 0, false, false, true));
                 }
@@ -187,7 +188,7 @@ public final class VanillaRoleService {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClientSide || !(player instanceof ServerPlayer attacker)
                     || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
-            if (!GameUtils.isPlayerAliveAndSurvival(attacker) || !GameUtils.isPlayerAliveAndSurvival(target))
+            if (!PlayerParticipation.isActive(attacker) || !PlayerParticipation.isActive(target))
                 return InteractionResult.PASS;
             if (isMercenary(target)) VanillaComponents.MERCENARY.getOrCreate(target).addRetaliate(attacker.getUUID());
             if (isMercenary(attacker) && !canMercenaryAttack(attacker, target)) {
@@ -209,8 +210,8 @@ public final class VanillaRoleService {
      * 支持三阶段突进模式保留二阶段左键刺杀、疯魔 2 秒冷却、普通 10 秒冷却以及主副手独立冷却自动择刀。
      */
     public static boolean handleStalkerLeftClickAttack(ServerPlayer attacker, Entity entity) {
-        if (SRE.isLobby || !(entity instanceof ServerPlayer victim)) return false;
-        if (!isStalker(attacker) || !GameUtils.isPlayerAliveAndSurvival(victim)) return false;
+        if (RoleRuntime.inLobby() || !(entity instanceof ServerPlayer victim)) return false;
+        if (!isStalker(attacker) || !PlayerParticipation.isActive(victim)) return false;
         if (attacker.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME)
                 || attacker.hasEffect(org.agmas.noellesroles.init.ModEffects.USED_BANED)) {
             return false;
@@ -271,7 +272,7 @@ public final class VanillaRoleService {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         for (ServerPlayer other : player.serverLevel().players()) {
-            if (other == player || !GameUtils.isPlayerAliveAndSurvival(other)) continue;
+            if (other == player || !PlayerParticipation.isActive(other)) continue;
             if (com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, other.getUUID())
                     || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, other)) {
                 continue;
@@ -357,7 +358,7 @@ public final class VanillaRoleService {
 
     public static boolean infectWithBoneWand(ServerPlayer owner, ServerPlayer target, ItemStack wand) {
         if (!isUndeadLord(owner) || owner == target
-                || !GameUtils.isPlayerAliveAndSurvival(target)
+                || !PlayerParticipation.isActive(target)
                 || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, target.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)
                 || !wand.is(VanillaItems.BONE_WAND)) return false;
@@ -387,7 +388,7 @@ public final class VanillaRoleService {
     }
 
     public static boolean canPickupFakeRevolver(Player player) {
-        if (!(player instanceof ServerPlayer sp) || !GameUtils.isPlayerAliveAndSurvival(sp)) return false;
+        if (!(player instanceof ServerPlayer sp) || !PlayerParticipation.isActive(sp)) return false;
         var game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
         return game != null && game.isRunning() && game.isKillerTeam(sp) && !game.isNeutralForKiller(sp);
     }
@@ -400,7 +401,7 @@ public final class VanillaRoleService {
 
     public static void cleanseLightingArea(ServerPlayer attendant) {
         for (ServerPlayer target : attendant.serverLevel().players()) {
-            if (GameUtils.isPlayerAliveAndSurvival(target) && target.distanceToSqr(attendant) <= 25.0D) {
+            if (PlayerParticipation.isActive(target) && target.distanceToSqr(attendant) <= 25.0D) {
                 target.removeEffect(MobEffects.DARKNESS);
                 target.removeEffect(MobEffects.BLINDNESS);
                 target.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0, false, false, true));
@@ -613,7 +614,7 @@ public final class VanillaRoleService {
         if (component.getContractState() != MercenaryComponent.ContractState.TASK_ACTIVE) return;
         ServerPlayer target = component.getContractedTarget() == null ? null
                 : player.getServer().getPlayerList().getPlayer(component.getContractedTarget());
-        if (target == null || target.serverLevel() != player.serverLevel() || !GameUtils.isPlayerAliveAndSurvival(target)) {
+        if (target == null || target.serverLevel() != player.serverLevel() || !PlayerParticipation.isActive(target)) {
             finishMercenaryContract(player, false, false);
             return;
         }
@@ -623,7 +624,7 @@ public final class VanillaRoleService {
             finishMercenaryContract(player, false, false);
             return;
         }
-        if (!GameUtils.isPlayerAliveAndSurvival(employer)) {
+        if (!PlayerParticipation.isActive(employer)) {
             finishMercenaryContract(player, true, false);
             return;
         }
@@ -646,7 +647,7 @@ public final class VanillaRoleService {
 
     private static void tickGlitchRobotCleanse(ServerPlayer player) {
         var game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
-        if (game == null || !game.isRunning() || !GameUtils.isPlayerAliveAndSurvival(player)
+        if (game == null || !game.isRunning() || !PlayerParticipation.isActive(player)
                 || !VanillaRoleAccess.isModified(VanillaModifyDefinitions.GLITCH_ROBOT)) return;
         if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.NIGHT_VISION_GLASSES)) {
             player.removeEffect(MobEffects.DARKNESS);
@@ -682,7 +683,7 @@ public final class VanillaRoleService {
         SREGameWorldComponent game = SREGameWorldComponent.KEY.maybeGet(level).orElse(null);
         if (game == null || !game.isRunning()) return;
         for (ServerPlayer target : level.players()) {
-            if (!GameUtils.isPlayerAliveAndSurvival(target)) continue;
+            if (!PlayerParticipation.isActive(target)) continue;
             if ((game.isInnocent(target) || game.isVigilanteTeam(target)) && level.random.nextBoolean()) {
                 target.addEffect(VanillaEffects.pickupBlock(15 * 20));
             }
@@ -692,7 +693,7 @@ public final class VanillaRoleService {
     private static boolean useMercenaryContract(ServerPlayer player, InteractionHand hand, ServerPlayer clicked) {
         ItemStack stack = player.getItemInHand(hand);
         if (!stack.is(VanillaItems.MERCENARY_CONTRACT)) return false;
-        if (!GameUtils.isPlayerAliveAndSurvival(player)
+        if (!PlayerParticipation.isActive(player)
                 || player.serverLevel() != clicked.serverLevel()) return false;
         if (isMercenary(clicked)) {
             if (isMercenary(player) || !MercenaryContractItem.isSigned(stack)
@@ -704,12 +705,12 @@ public final class VanillaRoleService {
         var game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
         if (isMercenary(player) || game == null || !game.isRunning() || game.getRole(player) == null
                 || MercenaryContractItem.isSigned(stack) || clicked == player
-                || !GameUtils.isPlayerAliveAndSurvival(clicked)
+                || !PlayerParticipation.isActive(clicked)
                 || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, clicked.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, clicked)) return false;
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (shop == null || shop.balance < 50 || clicked.serverLevel() != player.serverLevel()
-                || !GameUtils.isPlayerAliveAndSurvival(player)) return false;
+                || !PlayerParticipation.isActive(player)) return false;
         shop.award(-50, LedgerCategory.MODIFIER_EFFECT);
         MercenaryContractItem.sign(stack, player.getUUID(), player.getName().getString(),
                 clicked.getUUID(), clicked.getName().getString());
@@ -727,8 +728,8 @@ public final class VanillaRoleService {
                 || VanillaComponents.MERCENARY.getOrCreate(mercenary).getContractCooldownTicks() > 0) return false;
         ServerPlayer employer = mercenary.getServer().getPlayerList().getPlayer(employerId);
         ServerPlayer target = mercenary.getServer().getPlayerList().getPlayer(targetId);
-        if (employer == null || target == null || !GameUtils.isPlayerAliveAndSurvival(employer)
-                || !GameUtils.isPlayerAliveAndSurvival(target)
+        if (employer == null || target == null || !PlayerParticipation.isActive(employer)
+                || !PlayerParticipation.isActive(target)
                 || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(mercenary, target.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(mercenary, target)
                 || employer.serverLevel() != mercenary.serverLevel() || target.serverLevel() != mercenary.serverLevel()) return false;
@@ -809,7 +810,7 @@ public final class VanillaRoleService {
     }
 
     private static boolean addInfection(ServerPlayer owner, ServerPlayer target, double amount) {
-        return owner != target && isUndeadLord(owner) && GameUtils.isPlayerAliveAndSurvival(target)
+        return owner != target && isUndeadLord(owner) && PlayerParticipation.isActive(target)
                 && !isKillerTeam(target) && UndeadRuntime.infect(owner, target, (float) amount);
     }
 
@@ -819,7 +820,7 @@ public final class VanillaRoleService {
         ServerLevel level = creeper.serverLevel();
         for (ServerPlayer target : List.copyOf(level.players())) {
             if (target == creeper) continue;
-            if (GameUtils.isPlayerAliveAndSurvival(target) && target.distanceToSqr(creeper) <= radius * radius) {
+            if (PlayerParticipation.isActive(target) && target.distanceToSqr(creeper) <= radius * radius) {
                 GameUtils.killPlayer(target, true, creeper, GameConstants.DeathReasons.SELF_EXPLOSION);
             }
         }
@@ -878,15 +879,15 @@ public final class VanillaRoleService {
     // Stalker/Mercenary/UndeadLord/BloodFeudist are MODIFY — check upstream role + isModified
     private static boolean isMercenary(ServerPlayer player) {
         return VanillaRoleAccess.hasModifiedRole(player, VanillaModifyDefinitions.MERCENARY)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
     private static boolean isUndeadLord(ServerPlayer player) {
         return VanillaRoleAccess.hasModifiedRole(player, VanillaModifyDefinitions.UNDEAD_LORD)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
     public static boolean isStalker(ServerPlayer player) {
         return VanillaRoleAccess.hasModifiedRole(player, VanillaModifyDefinitions.STALKER)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
     
     public static boolean isStalkerPsychoMode(ServerPlayer player) {
@@ -897,7 +898,7 @@ public final class VanillaRoleService {
     
     private static boolean isBloodFeudist(ServerPlayer player) {
         return VanillaRoleAccess.hasModifiedRole(player, VanillaModifyDefinitions.BLOOD_FEUDIST)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
     private static boolean isKillerTeam(ServerPlayer player) {
         SREGameWorldComponent game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
@@ -938,7 +939,7 @@ public final class VanillaRoleService {
     public static boolean canSummonOldMan(ServerPlayer player) {
         SREGameWorldComponent game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
         return game != null && game.isRunning() && isOldman(player)
-                && GameUtils.isPlayerAliveAndSurvival(player);
+                && PlayerParticipation.isActive(player);
     }
 
     private static void clearPlayerState(ServerPlayer player) {

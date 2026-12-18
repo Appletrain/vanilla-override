@@ -4,7 +4,7 @@ import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
 import com.habitrain.vanillaoverride.net.RedNavyMusicPayload;
 import com.habitrain.vanillaoverride.role.VanillaRoleAccess;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -62,7 +62,7 @@ public final class RedNavyMusicService {
             return false;
         }
         for (ServerPlayer sp : level.players()) {
-            if (!GameUtils.isPlayerAliveAndSurvival(sp)) continue;
+            if (!PlayerParticipation.isActive(sp)) continue;
             if (!VanillaRoleAccess.hasModifiedRole(sp, VanillaModifyDefinitions.BETTER_VIGILANTE)) continue;
             BetterVigilantePlayerComponent comp = BetterVigilantePlayerComponent.KEY.maybeGet(sp).orElse(null);
             if (comp != null && comp.lastStandActivated) {

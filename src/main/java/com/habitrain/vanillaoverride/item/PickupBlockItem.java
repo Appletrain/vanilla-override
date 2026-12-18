@@ -1,5 +1,6 @@
 package com.habitrain.vanillaoverride.item;
 
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import com.habitrain.vanillaoverride.effect.VanillaEffects;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -32,10 +33,10 @@ public class PickupBlockItem extends Item {
         if (!(player instanceof ServerPlayer buyer)
                 || !com.habitrain.vanillaoverride.role.VanillaRoleAccess.hasModifiedRole(buyer,
                     com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions.BLOOD_FEUDIST)
-                || !io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(buyer)
+                || !PlayerParticipation.isActive(buyer)
                 || player.getCooldowns().isOnCooldown(VanillaItems.PICKUP_BLOCK)) return false;
         for (ServerPlayer target : buyer.serverLevel().players()) {
-            if (io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(target)) {
+            if (PlayerParticipation.isActive(target)) {
                 target.addEffect(VanillaEffects.pickupBlock(30 * 20));
             }
         }

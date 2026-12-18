@@ -2,7 +2,7 @@ package com.habitrain.vanillaoverride.client;
 
 import com.habitrain.vanillaoverride.event.VanillaOverrideSounds;
 import com.habitrain.vanillaoverride.net.RedNavyMusicPayload;
-import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.api.role.RoleClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -50,8 +50,8 @@ public final class RedNavyClientMusic {
         boolean shouldPlay = serverActive
                 && client.player != null
                 && client.level != null
-                && SREClient.gameComponent != null
-                && SREClient.gameComponent.isRunning();
+                && RoleClient.game() != null
+                && RoleClient.game().isRunning();
         if (!shouldPlay) {
             stop(client);
             return;

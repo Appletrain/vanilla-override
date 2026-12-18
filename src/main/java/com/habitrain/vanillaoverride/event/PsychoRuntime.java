@@ -5,7 +5,7 @@ import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
 import com.habitrain.vanillaoverride.role.VanillaRoleAccess;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
-import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.ResourceLocation;
@@ -51,7 +51,7 @@ public final class PsychoRuntime {
             }
             var game = SREGameWorldComponent.KEY.maybeGet(state.level).orElse(null);
             if (game == null || !game.isRunning() || state.level != player.serverLevel()
-                    || !state.role.equals(role(player)) || !GameUtils.isPlayerAliveAndSurvival(player)
+                    || !state.role.equals(role(player)) || !PlayerParticipation.isActive(player)
                     || psycho == null || psycho.getPsychoTicks() <= 0) detach(player);
         }
     }
