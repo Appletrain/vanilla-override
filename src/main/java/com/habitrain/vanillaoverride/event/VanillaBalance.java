@@ -12,6 +12,7 @@ import io.wifi.starrailexpress.contract.match.RoleBalancePreset;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -21,6 +22,12 @@ import net.minecraft.world.item.ItemStack;
 /** Bridges only the role catalog, sparse state and items owned by this preset. */
 public enum VanillaBalance implements RoleBalancePreset {
     INSTANCE;
+
+    @Override public boolean providesGunDropRule() { return true; }
+    @Override public TriState decideGunDrop(boolean hit, boolean executionTarget, boolean frenzy, TriState original) {
+        if (!hit) return original;
+        return executionTarget || frenzy ? TriState.FALSE : TriState.TRUE;
+    }
 
     @Override public boolean assigned(Player player, Role role) {
         return VanillaRoleAccess.hasAssignedModifiedRole(player, switch (role) {
