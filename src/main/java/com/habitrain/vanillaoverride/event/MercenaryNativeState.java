@@ -18,7 +18,7 @@ final class MercenaryNativeState {
     }
     static void sync(ServerPlayer player) {
         var nativeState = MercenaryPlayerComponent.KEY.maybeGet(player).orElse(null);
-        var state = VanillaComponents.MERCENARY.maybeGet(player).orElse(null);
+        var state = VanillaComponents.MERCENARY.peek(player);
         if (nativeState == null || state == null) return;
         View before = view(nativeState);
         nativeState.contractActive = state.isEmployed();

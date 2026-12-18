@@ -42,7 +42,7 @@ public final class DelayerRuntime {
         if (id.equals(MARKS.get(new Mark(owner.serverLevel(), owner.getUUID())))) return false;
         detachOwner(owner);
         MARKS.put(new Mark(owner.serverLevel(), owner.getUUID()), id);
-        VanillaComponents.DELAYER.get(owner).setMarkedTarget(id);
+        VanillaComponents.DELAYER.getOrCreate(owner).setMarkedTarget(id);
         OwnedRoleEffects.refresh(target, "delayer:" + owner.getUUID(), MobEffects.GLOWING, 40, 0);
         owner.displayClientMessage(Component.translatable("message.vanilla_override.delayer.mark_added", target.getName()), true);
         target.displayClientMessage(Component.translatable("message.vanilla_override.delayer.you_are_marked"), true);
@@ -56,7 +56,7 @@ public final class DelayerRuntime {
 
     public static void startDebt(ServerPlayer player) {
         DEBTS.start(player.getUUID(), player.serverLevel(), player.getServer().getTickCount());
-        VanillaComponents.DELAYER.get(player).startTempLife(300);
+        VanillaComponents.DELAYER.getOrCreate(player).startTempLife(300);
     }
 
     public static boolean hasDebt(ServerPlayer player) { return DEBTS.contains(player.getUUID()); }
@@ -68,7 +68,7 @@ public final class DelayerRuntime {
             if (target != null) OwnedRoleEffects.release(target, "delayer:" + e.getKey().owner, MobEffects.GLOWING);
             return true;
         });
-        VanillaComponents.DELAYER.get(owner).setMarkedTarget(null);
+        VanillaComponents.DELAYER.maybePeek(owner).ifPresent(state -> state.setMarkedTarget(null));
     }
 
     /** Disconnect/role loss/transfer never forgive an already-started debt. */
@@ -77,7 +77,7 @@ public final class DelayerRuntime {
         MARKS.entrySet().removeIf(e -> {
             if (!e.getValue().equals(player.getUUID())) return false;
             ServerPlayer owner = player.getServer().getPlayerList().getPlayer(e.getKey().owner);
-            if (owner != null) VanillaComponents.DELAYER.get(owner).setMarkedTarget(null);
+            if (owner != null) VanillaComponents.DELAYER.maybePeek(owner).ifPresent(state -> state.setMarkedTarget(null));
             OwnedRoleEffects.release(player, "delayer:" + e.getKey().owner, MobEffects.GLOWING);
             return true;
         });
@@ -92,7 +92,7 @@ public final class DelayerRuntime {
                     || owner.serverLevel() != e.getKey().level || target.serverLevel() != e.getKey().level
                     || !ReplacementRoleGuards.isDelayer(owner) || !GameUtils.isPlayerAliveAndSurvival(target);
             if (invalid) {
-                if (owner != null) VanillaComponents.DELAYER.get(owner).setMarkedTarget(null);
+                if (owner != null) VanillaComponents.DELAYER.maybePeek(owner).ifPresent(state -> state.setMarkedTarget(null));
                 if (target != null) OwnedRoleEffects.release(target, "delayer:" + e.getKey().owner, MobEffects.GLOWING);
             } else if (server.getTickCount() % 20 == 0) {
                 OwnedRoleEffects.refresh(target, "delayer:" + e.getKey().owner, MobEffects.GLOWING, 40, 0);
@@ -102,7 +102,7 @@ public final class DelayerRuntime {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             var debt = DEBTS.get(player.getUUID());
             if (debt != null) {
-                var component = VanillaComponents.DELAYER.get(player);
+                var component = VanillaComponents.DELAYER.getOrCreate(player);
                 long remaining = debt.dueTick() - server.getTickCount();
                 if (remaining <= 0) {
                     // Offline expiry is collected on reconnect. It cannot be escaped by changing roles/worlds.
@@ -128,7 +128,7 @@ public final class DelayerRuntime {
             if (timer == null) continue;
             int time = timer.getTime();
             Integer previous = PREVIOUS_TIME.put(player.getUUID(), time);
-            var component = VanillaComponents.DELAYER.get(player);
+            var component = VanillaComponents.DELAYER.getOrCreate(player);
             if (previous != null && LifeDebtLedger.crossesExtension(previous, time, component.hasUsedTimeExtend())) {
                 component.setHasUsedTimeExtend(true);
                 timer.addTime(30 * 20);
@@ -172,7 +172,7 @@ public final class DelayerRuntime {
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             var debt = DEBTS.get(player.getUUID());
             if (debt != null && debt.round() == level) {
-                VanillaComponents.DELAYER.get(player).stopTempLife();
+                VanillaComponents.DELAYER.getOrCreate(player).stopTempLife();
                 OwnedRoleEffects.release(player, "delayer_debt", MobEffects.MOVEMENT_SPEED);
                 OwnedRoleEffects.release(player, "delayer_debt", MobEffects.DAMAGE_RESISTANCE);
             }

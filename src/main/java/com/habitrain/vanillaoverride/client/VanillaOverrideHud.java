@@ -20,6 +20,7 @@ public final class VanillaOverrideHud implements RoleClientExtensionEntrypoint {
 
     @Override
     public void register(RoleClientExtensionRegistrar registrar) {
+        if (!io.wifi.starrailexpress.game.ProductionBalance.enabled()) return;
         registrar.hudWidget(
                 VanillaOverrideIds.id("delayer_mark"),
                 "delayer_replace",
@@ -34,7 +35,7 @@ public final class VanillaOverrideHud implements RoleClientExtensionEntrypoint {
         if (game == null || !game.isRunning() || game.getRole(client.player) == null
                 || !DELAYER_ID.equals(game.getRole(client.player).getIdentifier())) return;
 
-        DelayerComponent component = VanillaComponents.DELAYER.maybeGet(client.player).orElse(null);
+        DelayerComponent component = VanillaComponents.DELAYER.peek(client.player);
         if (component == null) return;
         UUID markedId = component.getMarkedTarget();
         String markText;

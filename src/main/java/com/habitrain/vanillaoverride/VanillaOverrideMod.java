@@ -2,7 +2,6 @@ package com.habitrain.vanillaoverride;
 
 import com.habitrain.vanillaoverride.component.VanillaComponents;
 import com.habitrain.vanillaoverride.effect.VanillaEffects;
-import com.habitrain.vanillaoverride.event.PortModifierFixes;
 import com.habitrain.vanillaoverride.event.VanillaEvents;
 import com.habitrain.vanillaoverride.event.VanillaOverrideSounds;
 import com.habitrain.vanillaoverride.item.VanillaItems;
@@ -18,6 +17,7 @@ public final class VanillaOverrideMod implements ModInitializer {
     /** Idempotent common content initialization used by both Fabric and Core entrypoints. */
     public static synchronized void initializeContent() {
         if (contentInitialized) return;
+        VanillaComponents.register();
         VanillaEffects.register();
         VanillaItems.register();
         VanillaOverrideSounds.register();
@@ -27,8 +27,11 @@ public final class VanillaOverrideMod implements ModInitializer {
     @Override
     public void onInitialize() {
         initializeContent();
-        VanillaEvents.register();
-        PortModifierFixes.register();
+        if (io.wifi.starrailexpress.game.ProductionBalance.enabled()) {
+            io.wifi.starrailexpress.game.ProductionBalance.install(com.habitrain.vanillaoverride.event.VanillaBalance.INSTANCE);
+            VanillaEvents.register();
+            com.habitrain.vanillaoverride.event.VanillaBalance.registerGuards();
+        }
         VanillaPackets.register();
         LOGGER.info("[vanilla_override] initialized");
     }

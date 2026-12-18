@@ -48,7 +48,7 @@ public final class VanillaPackets {
     }
 
     private static boolean acquire(ServerPlayer player) {
-        if (!onlineSurvivor(player)) return false;
+        if (io.wifi.starrailexpress.game.ProductionBalance.preset() == null || !onlineSurvivor(player)) return false;
         long now = System.nanoTime();
         Long previous = LAST_REQUEST.get(player.getUUID());
         if (previous != null && now - previous < 50_000_000L) return false;
@@ -74,8 +74,9 @@ public final class VanillaPackets {
         UUID holderId = ExecutionerPistolItem.getUuid(stack, ExecutionerPistolItem.TARGET_UUID);
         UUID token = ExecutionerPistolItem.getUuid(stack, ExecutionerPistolItem.CONTRACT_TOKEN);
         ServerPlayer mercenary = mercenaryId == null ? null : shooter.getServer().getPlayerList().getPlayer(mercenaryId);
-        if (!onlineSurvivor(mercenary) || mercenary.serverLevel() != shooter.serverLevel()
-                || token == null || !token.equals(VanillaComponents.MERCENARY.get(mercenary).getPistolToken())
+        var contract = mercenary == null ? null : VanillaComponents.MERCENARY.peek(mercenary);
+        if (contract == null || !onlineSurvivor(mercenary) || mercenary.serverLevel() != shooter.serverLevel()
+                || token == null || !token.equals(contract.getPistolToken())
                 || !VanillaRoleService.isActiveMercenaryContract(mercenary, holderId, employerId, shooter.getUUID())) return;
         var entity = shooter.serverLevel().getEntity(payload.targetEntityId());
         if (!(entity instanceof ServerPlayer victim) || victim == shooter || !onlineSurvivor(victim)
@@ -85,7 +86,7 @@ public final class VanillaPackets {
 
         // Normal death events retain shields and other mods' protections. A call is not proof of death.
         var shot = new PistolAuthority.Shot(shooter.getUUID(), holderId, mercenaryId, employerId,
-                victim.getUUID(), token, VanillaComponents.MERCENARY.get(mercenary).getPistolToken(),
+                victim.getUUID(), token, contract.getPistolToken(),
                 onlineSurvivor(shooter), onlineSurvivor(mercenary), onlineSurvivor(victim),
                 mercenary.serverLevel() == shooter.serverLevel() && victim.serverLevel() == shooter.serverLevel(),
                 VanillaRoleService.isActiveMercenaryContract(mercenary, holderId, employerId, shooter.getUUID()),
@@ -94,7 +95,7 @@ public final class VanillaPackets {
         PistolAuthority.fire(shot,
                 () -> GameUtils.killPlayer(victim, true, shooter, GameConstants.DeathReasons.EXECUTE),
                 () -> GameUtils.isPlayerAliveAndSurvival(victim), () -> {
-                    VanillaComponents.MERCENARY.get(mercenary).setPistolToken(null);
+                    contract.setPistolToken(null);
                     stack.shrink(1); // exactly one successful use, including creative-forged stacks
                     shooter.getCooldowns().addCooldown(VanillaItems.EXECUTIONER_PISTOL, 75);
                     shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),

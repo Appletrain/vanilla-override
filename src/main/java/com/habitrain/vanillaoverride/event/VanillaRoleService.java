@@ -29,6 +29,7 @@ import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.rules.ArmorRules;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -76,7 +77,6 @@ public final class VanillaRoleService {
     private static final int CREEPER_GUN_FUSE_TICKS = 3 * 20;
     private static final int CREEPER_MANUAL_FUSE_TICKS = 6 * 20;
     /** 刽子手疯魔期间左轮冷却：3.75 秒。 */
-    private static final int FRENZY_REVOLVER_COOLDOWN_TICKS = 75;
     private static final String PIG_SUMMONER_MARKER = "vanilla_override_pig_summoner";
     private static final String KILI_PIG_TAG = "vanilla_override.kili_pig";
     private static final Map<ServerLevel, Long> BLOOD_NEXT_CHECK = new HashMap<>();
@@ -100,9 +100,6 @@ public final class VanillaRoleService {
             DelayerRuntime.stop(server);
             FrenzyRevolver.clearApplied();
 
-
-
-
             BLOOD_NEXT_CHECK.clear();
             OwnedRoleEffects.clear();
             RedNavyMusicService.clearAll();
@@ -116,23 +113,6 @@ public final class VanillaRoleService {
             RedNavyMusicService.clearAll();
         });
         ServerTickEvents.END_SERVER_TICK.register(VanillaRoleService::tickServer);
-        io.wifi.starrailexpress.event.OnGiveKillerBalance.EVENT.register((victim, killer, deathReason) -> {
-            // 刽子手击杀“目标”补足到至少 150 金币；基础击杀金高于 150 时不返回负数。
-            if (victim == null || !(killer instanceof ServerPlayer sp)) return 0;
-            if (!VanillaRoleAccess.hasModifiedRole(sp, VanillaModifyDefinitions.EXECUTIONER)) return 0;
-            if (!ExecutionerTargetRuntime.isTargetKill(sp, victim)) return 0;
-            return RoleRules.executionerSupplement(GameConstants.getMoneyPerKill());
-        });
-        // 疯魔期间左轮冷却固定 3.75 秒（75 tick）。残月自己的“射击狂热”监听器会把
-        // 冷却减半（基础 15 秒 → 7.5 秒），本模组的监听器在它之后注册、后写生效，
-        // 因此这里的值是最终值；mixin 里对 OnRevolverUsed 调用点的重定向是第二重保险。
-        io.wifi.starrailexpress.event.OnRevolverUsed.EVENT.register((shooter, victim) -> {
-            if (!VanillaRoleAccess.hasModifiedRole(shooter, VanillaModifyDefinitions.EXECUTIONER)) return;
-            if (!FrenzyRevolver.isFrenzyActive(shooter)) return;
-            ItemStack gun = shooter.getMainHandItem();
-            if (!gun.is(io.wifi.starrailexpress.index.tag.TMMItemTags.GUNS)) return;
-            shooter.getCooldowns().addCooldown(gun.getItem(), FRENZY_REVOLVER_COOLDOWN_TICKS);
-        });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (handler.player instanceof ServerPlayer sp) RedNavyMusicService.syncToPlayer(sp);
         });
@@ -197,7 +177,7 @@ public final class VanillaRoleService {
                     target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration, 0, false, false, true));
                 }
             }
-            sp.getCooldowns().addCooldown(used.getItem(), ShopEffectTimings.NINJA_BLACKOUT_COOLDOWN_TICKS);
+            sp.getCooldowns().addCooldown(used.getItem(), 45 * 20);
             if (!sp.getAbilities().instabuild) used.shrink(1);
             return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, used);
         });
@@ -207,7 +187,7 @@ public final class VanillaRoleService {
                     || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
             if (!GameUtils.isPlayerAliveAndSurvival(attacker) || !GameUtils.isPlayerAliveAndSurvival(target))
                 return InteractionResult.PASS;
-            if (isMercenary(target)) VanillaComponents.MERCENARY.get(target).addRetaliate(attacker.getUUID());
+            if (isMercenary(target)) VanillaComponents.MERCENARY.getOrCreate(target).addRetaliate(attacker.getUUID());
             if (isMercenary(attacker) && !canMercenaryAttack(attacker, target)) {
                 attacker.displayClientMessage(Component.translatable("message.vanilla_override.mercenary.attack_locked")
                         .withStyle(ChatFormatting.RED), true);
@@ -223,7 +203,7 @@ public final class VanillaRoleService {
     }
 
     /**
-     * 潜行者双刀左键刺杀入口（由 {@code StalkerAttackMixin} 在上游 {@code StalkerLeftClickKillMixin} 之前调用）：
+     * 原生攻击入口在潜行者默认判定前调用双刀刺杀规则。
      * 支持三阶段突进模式保留二阶段左键刺杀、疯魔 2 秒冷却、普通 10 秒冷却以及主副手独立冷却自动择刀。
      */
     public static boolean handleStalkerLeftClickAttack(ServerPlayer attacker, Entity entity) {
@@ -250,7 +230,7 @@ public final class VanillaRoleService {
             return true;
         }
         if (isMercenary(victim)) {
-            VanillaComponents.MERCENARY.get(victim).addRetaliate(attacker.getUUID());
+            VanillaComponents.MERCENARY.getOrCreate(victim).addRetaliate(attacker.getUUID());
         }
         int cooldownTicks = isStalkerPsychoMode(attacker) ? 40 : 200;
         org.agmas.noellesroles.content.item.StalkerKnifeItem.performDashOnHit(attacker.level(), attacker, victim);
@@ -267,7 +247,7 @@ public final class VanillaRoleService {
             return toggleDelayerMark(player, target.getUUID());
         }
         // Show current mark status when not looking at a player
-        DelayerComponent component = VanillaComponents.DELAYER.get(player);
+        DelayerComponent component = VanillaComponents.DELAYER.getOrCreate(player);
         UUID current = component.getMarkedTarget();
         if (current != null) {
             ServerPlayer currentTarget = player.getServer().getPlayerList().getPlayer(current);
@@ -309,7 +289,7 @@ public final class VanillaRoleService {
 
     public static boolean useCreeperIgnite(ServerPlayer player) {
         if (!isCreeper(player)) return false;
-        CreeperComponent component = VanillaComponents.CREEPER.get(player);
+        CreeperComponent component = VanillaComponents.CREEPER.getOrCreate(player);
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (!component.isPrimed()) {
             if (shop == null || shop.balance < 300) return false;
@@ -325,12 +305,12 @@ public final class VanillaRoleService {
     }
 
     public static boolean buyMercenaryShield(ServerPlayer player) {
-        return isMercenary(player) && VanillaComponents.MERCENARY.get(player).buyShieldLayer();
+        return isMercenary(player) && VanillaComponents.MERCENARY.getOrCreate(player).buyShieldLayer();
     }
 
     public static boolean showMercenaryContractStatus(ServerPlayer player) {
         if (!isMercenary(player)) return false;
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(player);
+        MercenaryComponent component = VanillaComponents.MERCENARY.getOrCreate(player);
         String state = component.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE
                 ? "message.vanilla_override.mercenary.active"
                 : component.getContractCooldownTicks() > 0
@@ -343,7 +323,7 @@ public final class VanillaRoleService {
     public static boolean isActiveMercenaryContract(
             ServerPlayer mercenary, UUID targetId, UUID employerId, UUID pistolHolder) {
         if (!isMercenary(mercenary)) return false;
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(mercenary);
+        MercenaryComponent component = VanillaComponents.MERCENARY.getOrCreate(mercenary);
         return component.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE
                 && Objects.equals(component.getContractedTarget(), targetId)
                 && Objects.equals(component.getEmployer(), employerId)
@@ -379,7 +359,7 @@ public final class VanillaRoleService {
                 || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, target.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)
                 || !wand.is(VanillaItems.BONE_WAND)) return false;
-        if (!addInfection(owner, target, 35.0D)) return false;
+        if (!addInfection(owner, target, VanillaModifyDefinitions.BONE_STAFF_INFECTION)) return false;
         wand.hurtAndBreak(1, owner, EquipmentSlot.MAINHAND);
         return true;
     }
@@ -428,8 +408,8 @@ public final class VanillaRoleService {
 
     private static boolean allowDeath(Player victim, Player killer, ResourceLocation reason) {
         if (!(victim instanceof ServerPlayer dead)) return true;
-        DelayerComponent delayer = VanillaComponents.DELAYER.get(dead);
-        if (delayer.isForceEndingTempLife()) return true;
+        DelayerComponent delayer = VanillaComponents.DELAYER.peek(dead);
+        if (delayer != null && delayer.isForceEndingTempLife()) return true;
         if (DelayerRuntime.hasDebt(dead)) return false;
         if (isGunReason(reason) && (isDelayer(dead) || isMarkedForDelayerTemporaryLife(dead))) {
             DelayerRuntime.startDebt(dead);
@@ -438,7 +418,7 @@ public final class VanillaRoleService {
             return false;
         }
         if (isCreeper(dead)) {
-            CreeperComponent creeper = VanillaComponents.CREEPER.get(dead);
+            CreeperComponent creeper = VanillaComponents.CREEPER.getOrCreate(dead);
             if (creeper.isPrimed()) return false;
             if (isGunReason(reason)) {
                 creeper.startPrime(CREEPER_GUN_FUSE_TICKS, 5.0F, true);
@@ -447,8 +427,10 @@ public final class VanillaRoleService {
             }
         }
         if (isMercenary(dead)) {
-            MercenaryComponent mercenary = VanillaComponents.MERCENARY.get(dead);
-            if (mercenary.getShieldLayers() > 0 && (killer == null || !Objects.equals(killer.getUUID(), mercenary.getContractedTarget()))) {
+            MercenaryComponent mercenary = VanillaComponents.MERCENARY.getOrCreate(dead);
+            if (mercenary.getShieldLayers() > 0
+                    && (killer == null || !Objects.equals(killer.getUUID(), mercenary.getContractedTarget()))
+                    && !ArmorRules.isShieldPiercingShot(dead, killer, reason)) {
                 mercenary.consumeShieldLayer();
                 return false;
             }
@@ -456,41 +438,15 @@ public final class VanillaRoleService {
         if (killer instanceof ServerPlayer mercenary && isMercenary(mercenary) && !canMercenaryAttack(mercenary, dead)) {
             return false;
         }
-        if (reason != null
-                && reason.equals(org.agmas.noellesroles.Noellesroles.id("fail_exam"))
-                && VanillaRoleAccess.hasActiveModifiedRole(dead.level(), killer, VanillaModifyDefinitions.EXAMPLER)) {
-            var shop = io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY.maybeGet(dead).orElse(null);
-            int fee = examplerFailFee(dead);
-            if (shop != null && shop.balance >= fee) {
-                shop.addToBalance(-fee);
-                dead.displayClientMessage(
-                        Component.translatable("message.exampler.xiaozai", fee)
-                                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
-                return false;
-            }
-        }
         return true;
-    }
-
-    /**
-     * 小镇做题家免死费：纯杀手50金币，其余（含杀手中立）200金币。
-     * 死亡拦截、GameUtils 重定向和消息修正共用这一个口径。
-     */
-    public static int examplerFailFee(Player player) {
-        var game = SREGameWorldComponent.KEY.maybeGet(player.level()).orElse(null);
-        SRERole role = game != null ? game.getRole(player) : null;
-        if (role == null) return 200;
-        boolean killerSide = role.canUseKiller() && !role.isInnocent() && !role.isNeutralForKiller();
-        return killerSide ? 50 : 200;
     }
 
     private static void onDeathWithKiller(Player victim, Player killer, ResourceLocation reason) {
         if (!(victim instanceof ServerPlayer dead)) return;
         if (killer instanceof ServerPlayer serverKiller && isDelayer(serverKiller)) extendDelayerTime(serverKiller);
-        // 刽子手击杀“目标”的 150 金币奖励统一由 OnGiveKillerBalance 监听器补足
-        // （残月开奖时会先加上基础击杀金，那里补差额），此处不再重复发放。
+        // 原生击杀结算按命中时的目标身份发放奖励。
         if (killer instanceof ServerPlayer serverKiller && isMercenary(serverKiller)) {
-            MercenaryComponent contract = VanillaComponents.MERCENARY.get(serverKiller);
+            MercenaryComponent contract = VanillaComponents.MERCENARY.getOrCreate(serverKiller);
             if (contract.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE
                     && Objects.equals(contract.getContractedTarget(), dead.getUUID())) {
                 org.agmas.noellesroles.game.roles.neutral.mercenary.MercenaryPlayerComponent.KEY.maybeGet(serverKiller)
@@ -504,7 +460,7 @@ public final class VanillaRoleService {
             if (stalker != null) {
                 stalker.phase2Kills++;
                 if (stalker.phase == 2 && stalker.phase2Kills >= stalker.ph2_kill_need)
-                    advanceStalkerToExecution(serverKiller, stalker);
+                    stalker.checkPhaseAdvance();
                 stalker.sync();
             }
         }
@@ -542,7 +498,8 @@ public final class VanillaRoleService {
             discardDroppedFrenzyRevolvers(level, dead.position(), 8.0);
         }
         for (ServerPlayer player : level.players()) {
-            MercenaryComponent contract = VanillaComponents.MERCENARY.get(player);
+            MercenaryComponent contract = VanillaComponents.MERCENARY.peek(player);
+            if (contract == null) continue;
             contract.removeRetaliate(dead.getUUID());
             if (player == dead && contract.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE) {
                 finishMercenaryContract(player, false, false);
@@ -552,15 +509,12 @@ public final class VanillaRoleService {
         DelayerRuntime.detach(dead);
     }
 
-
-
     private static void onGameTrueStarted(ServerLevel level) {
         clearLevel(level);
         for (ServerPlayer player : level.players()) {
-            VanillaComponents.DELAYER.get(player).init();
-            VanillaComponents.MERCENARY.get(player).init();
-            VanillaComponents.CREEPER.get(player).init();
-            VanillaComponents.UNDEAD_LORD.get(player).init();
+            if (isDelayer(player)) VanillaComponents.DELAYER.getOrCreate(player).init();
+            if (isMercenary(player)) VanillaComponents.MERCENARY.getOrCreate(player).init();
+            if (isCreeper(player)) VanillaComponents.CREEPER.getOrCreate(player).init();
             if (isStalker(player)) {
                 var stalker = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
                 if (stalker != null) stalker.init();
@@ -569,8 +523,7 @@ public final class VanillaRoleService {
                 ItemStack contract = VanillaItems.MERCENARY_CONTRACT.getDefaultInstance();
                 org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, contract);
             }
-            VanillaComponents.BLOOD_FEUDIST.get(player).init();
-            VanillaComponents.INFECTION.get(player).init();
+            if (isBloodFeudist(player)) VanillaComponents.BLOOD_FEUDIST.getOrCreate(player).init();
         }
     }
 
@@ -586,7 +539,6 @@ public final class VanillaRoleService {
 
     private static void tickLevel(ServerLevel level) {
         long gameTime = level.getGameTime();
-
 
         for (ServerPlayer player : level.players()) {
 
@@ -629,11 +581,9 @@ public final class VanillaRoleService {
         FrenzyRevolver.strip(player);
     }
 
-
-
     private static void tickCreeper(ServerPlayer player) {
         if (!isCreeper(player)) return;
-        CreeperComponent component = VanillaComponents.CREEPER.get(player);
+        CreeperComponent component = VanillaComponents.CREEPER.getOrCreate(player);
         if (!component.isPrimed()) return;
         int left = component.getPrimeTime() - 1;
         component.tickPrime();
@@ -641,8 +591,11 @@ public final class VanillaRoleService {
     }
 
     private static void tickMercenary(ServerPlayer player) {
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(player);
-        if (!isMercenary(player)) {
+        boolean active = isMercenary(player);
+        MercenaryComponent component = active ? VanillaComponents.MERCENARY.getOrCreate(player)
+                : VanillaComponents.MERCENARY.peek(player);
+        if (component == null) return;
+        if (!active) {
             if (component.getFailStack() > 0) {
                 component.resetFailures();
             }
@@ -675,13 +628,11 @@ public final class VanillaRoleService {
         OwnedRoleEffects.refresh(target, "mercenary:" + player.getUUID(), MobEffects.GLOWING, 30, 0);
     }
 
-
-
     private static void tickStalker(ServerPlayer player) {
         if (!isStalker(player)) return;
         var component = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
         if (component == null) return;
-        // Native psycho owns expiration/shields/visuals; the mixin blocks phase-three regression.
+        // Native psycho owns expiration, shields and visuals.
         if (component.phase == 1) {
             player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 0, false, false, true));
         } else if (component.phase == 2) {
@@ -702,8 +653,9 @@ public final class VanillaRoleService {
     }
 
     private static void tickBloodFeudist(ServerPlayer player, long gameTime) {
-        BloodFeudistComponent component = VanillaComponents.BLOOD_FEUDIST.get(player);
-        if (!isBloodFeudist(player) || !component.isBenefitsEnabled()) {
+        BloodFeudistComponent component = isBloodFeudist(player)
+                ? VanillaComponents.BLOOD_FEUDIST.getOrCreate(player) : null;
+        if (component == null || !component.isBenefitsEnabled()) {
             OwnedRoleEffects.release(player, "blood_feudist", MobEffects.MOVEMENT_SPEED);
             OwnedRoleEffects.release(player, "blood_feudist", MobEffects.DIG_SPEED);
             return;
@@ -718,14 +670,6 @@ public final class VanillaRoleService {
             }
         }
     }
-
-
-
-
-
-
-
-
 
     private static void tickBloodPickupCheck(ServerLevel level, long gameTime) {
         boolean active = level.players().stream().anyMatch(VanillaRoleService::isBloodFeudist);
@@ -773,12 +717,12 @@ public final class VanillaRoleService {
 
     private static boolean acceptMercenaryContract(ServerPlayer mercenary, ItemStack contractStack) {
         if (!isMercenary(mercenary)) return false;
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(mercenary);
+        MercenaryComponent component = VanillaComponents.MERCENARY.getOrCreate(mercenary);
         if (component.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE || component.getContractCooldownTicks() > 0) return false;
         UUID employerId = MercenaryContractItem.getUuid(contractStack, MercenaryContractItem.EMPLOYER);
         UUID targetId = MercenaryContractItem.getUuid(contractStack, MercenaryContractItem.TARGET);
         if (employerId == null || targetId == null || employerId.equals(targetId) || targetId.equals(mercenary.getUUID())
-                || VanillaComponents.MERCENARY.get(mercenary).getContractCooldownTicks() > 0) return false;
+                || VanillaComponents.MERCENARY.getOrCreate(mercenary).getContractCooldownTicks() > 0) return false;
         ServerPlayer employer = mercenary.getServer().getPlayerList().getPlayer(employerId);
         ServerPlayer target = mercenary.getServer().getPlayerList().getPlayer(targetId);
         if (employer == null || target == null || !GameUtils.isPlayerAliveAndSurvival(employer)
@@ -797,6 +741,8 @@ public final class VanillaRoleService {
         UUID token = UUID.randomUUID();
         component.setPistolToken(token);
         ItemStack pistol = ExecutionerPistolItem.create(mercenary.getUUID(), employerId, employer.getName().getString(), targetId);
+        // Contracts have no fixed timeout. Every settlement path reclaims the marked pistol by contract token.
+        com.habitrain.core.api.item.BoundItemApi.markTemporaryBound(pistol, Integer.MAX_VALUE);
         CustomData.update(DataComponents.CUSTOM_DATA, pistol, tag -> tag.putUUID(ExecutionerPistolItem.CONTRACT_TOKEN, token));
         org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(target, pistol); // hotbar capacity validated before any mutation
         MercenaryNativeState.sync(mercenary);
@@ -808,18 +754,18 @@ public final class VanillaRoleService {
         if (!(killer instanceof ServerPlayer mercenary) || !(victim instanceof ServerPlayer target)
                 || killer == victim || mercenary.serverLevel() != target.serverLevel()
                 || !isMercenary(mercenary)) return false;
-        var contract = VanillaComponents.MERCENARY.maybeGet(mercenary).orElse(null);
+        var contract = VanillaComponents.MERCENARY.peek(mercenary);
         return contract != null && contract.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE
                 && Objects.equals(contract.getContractedTarget(), target.getUUID());
     }
 
     private static boolean canMercenaryAttack(ServerPlayer mercenary, ServerPlayer target) {
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(mercenary);
+        MercenaryComponent component = VanillaComponents.MERCENARY.getOrCreate(mercenary);
         return Objects.equals(component.getContractedTarget(), target.getUUID()) || component.getCanRetaliate().contains(target.getUUID());
     }
 
     private static void finishMercenaryContract(ServerPlayer mercenary, boolean employerDied, boolean succeeded) {
-        MercenaryComponent component = VanillaComponents.MERCENARY.get(mercenary);
+        MercenaryComponent component = VanillaComponents.MERCENARY.getOrCreate(mercenary);
         UUID target = component.getContractedTarget();
         if (target != null) {
             ServerPlayer targetPlayer = mercenary.getServer().getPlayerList().getPlayer(target);
@@ -865,10 +811,8 @@ public final class VanillaRoleService {
                 && !isKillerTeam(target) && UndeadRuntime.infect(owner, target, (float) amount);
     }
 
-
-
     private static void detonateCreeper(ServerPlayer creeper, float radius) {
-        CreeperComponent component = VanillaComponents.CREEPER.get(creeper);
+        CreeperComponent component = VanillaComponents.CREEPER.getOrCreate(creeper);
         component.clearPrime();
         ServerLevel level = creeper.serverLevel();
         for (ServerPlayer target : List.copyOf(level.players())) {
@@ -890,22 +834,10 @@ public final class VanillaRoleService {
         if (time != null) time.addTime(20 * 20);
     }
 
-    public static void advanceStalkerToExecution(ServerPlayer player,
-            org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent component) {
-        component.phase = 3;
-        component.phase3Timer = 2400;
-        component.dashModeActive = true;
-        component.sync();
-        player.displayClientMessage(Component.translatable("message.vanilla_override.stalker.phase3"), true);
-        // 播放轻微音效来掩盖原版变身音效
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.UI_BUTTON_CLICK, SoundSource.PLAYERS, 0.1F, 1.0F);
-    }
-
     private static void awardBloodFeudistProgress(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
             if (!isBloodFeudist(player)) continue;
-            BloodFeudistComponent component = VanillaComponents.BLOOD_FEUDIST.get(player);
+            BloodFeudistComponent component = VanillaComponents.BLOOD_FEUDIST.getOrCreate(player);
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
             if (shop == null) continue;
             int previous = component.getProgress();
@@ -917,7 +849,7 @@ public final class VanillaRoleService {
 
     public static boolean toggleBloodFeudistBenefits(ServerPlayer player) {
         if (!isBloodFeudist(player)) return false;
-        VanillaComponents.BLOOD_FEUDIST.get(player).toggleBenefits();
+        VanillaComponents.BLOOD_FEUDIST.getOrCreate(player).toggleBenefits();
         return true;
     }
 
@@ -957,12 +889,8 @@ public final class VanillaRoleService {
     
     public static boolean isStalkerPsychoMode(ServerPlayer player) {
         if (!isStalker(player)) return false;
-        var component = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
-        // 使用Mixin添加的方法检查疯魔模式
-        if (component instanceof com.habitrain.vanillaoverride.accessor.StalkerComponentAccessor) {
-            return ((com.habitrain.vanillaoverride.accessor.StalkerComponentAccessor)component).vanillaOverride$isPsychoModeActive();
-        }
-        return false;
+        var psycho = io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.getNullable(player);
+        return psycho != null && psycho.getPsychoTicks() > 0;
     }
     
     private static boolean isBloodFeudist(ServerPlayer player) {
@@ -975,7 +903,7 @@ public final class VanillaRoleService {
     }
 
     /**
-     * 玩家是否是“被本模组改造过的刽子手”。mixin 与 tick 循环共用这一个口径。
+     * 玩家是否是“被本模组改造过的刽子手”。服务端事件与 tick 循环共用这一个口径。
      *
      * <p>刻意<b>不</b>检查存活与旁观：死亡、断线、游戏结束这些收尾路径也需要命中，
      * 否则疯魔左轮会留在一个已经不满足存活条件的人身上。需要“还活着”的调用方
@@ -1001,8 +929,6 @@ public final class VanillaRoleService {
         }
     }
 
-
-
     private static boolean isOldman(ServerPlayer player) {
         return VanillaRoleAccess.hasModifiedRole(player, VanillaModifyDefinitions.OLDMAN);
     }
@@ -1018,14 +944,15 @@ public final class VanillaRoleService {
         DelayerRuntime.detach(player);
         UndeadRuntime.detach(player);
         OwnedRoleEffects.clear(player);
-        if (!DelayerRuntime.hasDebt(player)) VanillaComponents.DELAYER.get(player).clear();
-        if (VanillaComponents.MERCENARY.get(player).getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE)
+        if (!DelayerRuntime.hasDebt(player)) VanillaComponents.DELAYER.remove(player);
+        var contract = VanillaComponents.MERCENARY.peek(player);
+        if (contract != null && contract.getContractState() == MercenaryComponent.ContractState.TASK_ACTIVE)
             finishMercenaryContract(player, false, false);
-        VanillaComponents.MERCENARY.get(player).clear();
-        VanillaComponents.CREEPER.get(player).clear();
-        VanillaComponents.UNDEAD_LORD.get(player).clear();
-        VanillaComponents.BLOOD_FEUDIST.get(player).clear();
-        VanillaComponents.INFECTION.get(player).clear();
+        VanillaComponents.MERCENARY.remove(player);
+        VanillaComponents.CREEPER.remove(player);
+        VanillaComponents.UNDEAD_LORD.remove(player);
+        VanillaComponents.BLOOD_FEUDIST.remove(player);
+        VanillaComponents.INFECTION.remove(player);
         player.removeEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(VanillaEffects.PICKUP_BLOCK));
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             if (player.getInventory().getItem(slot).is(VanillaItems.EXECUTIONER_PISTOL)) {
@@ -1046,16 +973,16 @@ public final class VanillaRoleService {
 
         for (ServerPlayer player : level.players()) {
             OwnedRoleEffects.clear(player);
-            VanillaComponents.DELAYER.get(player).clear();
-            VanillaComponents.MERCENARY.get(player).clear();
-            VanillaComponents.CREEPER.get(player).clear();
-            VanillaComponents.UNDEAD_LORD.get(player).clear();
+            VanillaComponents.DELAYER.remove(player);
+            VanillaComponents.MERCENARY.remove(player);
+            VanillaComponents.CREEPER.remove(player);
+            VanillaComponents.UNDEAD_LORD.remove(player);
             if (VanillaRoleAccess.hasAssignedModifiedRole(player, VanillaModifyDefinitions.STALKER)) {
                 var stalker = org.agmas.noellesroles.component.ModComponents.STALKER.maybeGet(player).orElse(null);
                 if (stalker != null) stalker.clear();
             }
-            VanillaComponents.BLOOD_FEUDIST.get(player).clear();
-            VanillaComponents.INFECTION.get(player).clear();
+            VanillaComponents.BLOOD_FEUDIST.remove(player);
+            VanillaComponents.INFECTION.remove(player);
             player.removeEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(VanillaEffects.PICKUP_BLOCK));
             for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
                 if (player.getInventory().getItem(slot).is(VanillaItems.EXECUTIONER_PISTOL)) {

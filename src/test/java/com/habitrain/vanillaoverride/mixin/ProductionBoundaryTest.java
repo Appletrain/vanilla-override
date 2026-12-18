@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProductionBoundaryTest {
     @Test void commonPistolBytecodeContainsNoPhysicalClientReferences() throws Exception {
-        var node = PortModifierDelayMixinTest.read("com/habitrain/vanillaoverride/item/ExecutionerPistolItem");
+        var node = ClassFiles.read("com/habitrain/vanillaoverride/item/ExecutionerPistolItem");
         for (var method : node.methods) for (var instruction : method.instructions) {
             if (instruction instanceof MethodInsnNode call) {
                 assertFalse(call.owner.contains("/client/"), call.owner + "." + call.name);
@@ -17,62 +17,60 @@ class ProductionBoundaryTest {
         }
     }
 
-    @Test void nativeBoneStaffFieldAndOwnershipAccessorMatchActualDependency() throws Exception {
-        var handler = PortModifierDelayMixinTest.read("org/agmas/noellesroles/content/item/BoneStaffHandler");
+    @Test void nativeBoneStaffUsesOneInfectionAmountForDamageAndMessage() throws Exception {
+        var handler = ClassFiles.read("org/agmas/noellesroles/content/item/BoneStaffHandler");
         int fields = 0;
         for (var method : handler.methods) for (var instruction : method.instructions)
             if (instruction instanceof FieldInsnNode field && field.name.equals("undeadLordBoneStaffInfection")) {
                 assertEquals("D", field.desc);
                 fields++;
             }
-        assertEquals(2, fields, "infection and native displayed amount must both be adapted");
-        var frenzy = PortModifierDelayMixinTest.read("org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent");
-        assertTrue(frenzy.fields.stream().anyMatch(f -> f.name.equals("savedMainhandItem")
-                && f.desc.equals("Lnet/minecraft/world/item/ItemStack;")));
-        assertTrue(frenzy.fields.stream().anyMatch(f -> f.name.equals("savedMainhandSlot")
-                && f.desc.equals("I")));
+        assertEquals(1, fields);
+        var frenzy = ClassFiles.read("org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent");
+        assertTrue(frenzy.methods.stream().anyMatch(m -> m.name.equals("takeSavedMainhand")
+                && m.desc.equals("()Lnet/minecraft/world/item/ItemStack;")));
+    }
+
+    @Test void undeadLordChecksBothFakeRevolversBeforeRepricing() throws Exception {
+        var definitions = ClassFiles.read("com/habitrain/vanillaoverride/modify/VanillaModifyDefinitions");
+        for (var method : definitions.methods) {
+            var checked = new java.util.HashSet<String>();
+            for (var instruction : method.instructions) {
+                if (instruction instanceof FieldInsnNode field && field.name.equals("FAKE_REVOLVER")) {
+                    checked.add(field.owner);
+                }
+                if (instruction instanceof MethodInsnNode call && call.name.equals("halfPrice")) {
+                    assertEquals(java.util.Set.of("com/habitrain/vanillaoverride/item/VanillaItems",
+                            "org/agmas/noellesroles/init/ModItems"), checked);
+                    return;
+                }
+            }
+        }
+        fail("Missing Undead Lord half-price transform");
     }
 
     @Test void frenzyAndPistolUseNormalDeathPathNeverForceKill() throws Exception {
-        for (String name : new String[]{"event/ExecutionerTargetRuntime", "net/VanillaPackets", "mixin/ExecutionerGunDropMixin"}) {
-            var node = PortModifierDelayMixinTest.read("com/habitrain/vanillaoverride/" + name);
+        for (String name : new String[]{"event/VanillaBalance", "net/VanillaPackets", "item/FrenzyRevolver"}) {
+            var node = ClassFiles.read("com/habitrain/vanillaoverride/" + name);
             for (var method : node.methods) for (var instruction : method.instructions)
                 if (instruction instanceof MethodInsnNode call) assertNotEquals("forceKillPlayer", call.name, name);
         }
     }
 
-    @Test void gameplayAdaptersTargetExistingNativeMethods() throws Exception {
-        for (String name : new String[]{"MercenaryComponentMixin", "StalkerPlayerComponentMixin", "StalkerAttackMixin",
-                "ExamplerEnergyMixin", "BloodFeudistComponentMixin", "PsychoLifecycleMixin",
-                "FrenzyLifecycleMixin", "FrenzyStopRestoreMixin", "TemporaryWeaponUseMixin"}) {
-            var node = PortModifierDelayMixinTest.read("com/habitrain/vanillaoverride/mixin/" + name);
-            String targetName = switch (name) {
-                case "MercenaryComponentMixin" -> "org/agmas/noellesroles/game/roles/neutral/mercenary/MercenaryPlayerComponent";
-                case "StalkerPlayerComponentMixin" -> "org/agmas/noellesroles/game/roles/killer/stalker/StalkerPlayerComponent";
-                case "StalkerAttackMixin" -> "net/minecraft/server/level/ServerPlayer";
-                case "BloodFeudistComponentMixin" -> "org/agmas/noellesroles/game/roles/killer/blood_feudist/BloodFeudistPlayerComponent";
-                case "PsychoLifecycleMixin" -> "io/wifi/starrailexpress/cca/SREPlayerPsychoComponent";
-                case "FrenzyLifecycleMixin", "FrenzyStopRestoreMixin" ->
-                        "org/agmas/noellesroles/game/roles/killer/executioner/ShootingFrenzyPlayerComponent";
-                case "TemporaryWeaponUseMixin" -> "io/wifi/starrailexpress/network/original/GunShootPayload$Receiver";
-                default -> "io/wifi/starrailexpress/cca/SREAbilityPlayerComponent";
-            };
-            var target = PortModifierDelayMixinTest.read(targetName);
-            for (var method : node.methods) {
-                if (method.visibleAnnotations == null) continue;
-                for (var annotation : method.visibleAnnotations) {
-                    if (!annotation.desc.endsWith("/Inject;") && !annotation.desc.endsWith("/WrapMethod;")) continue;
-                    int index = annotation.values.indexOf("method");
-                    Object raw = annotation.values.get(index + 1);
-                    @SuppressWarnings("unchecked")
-                    var selectors = raw instanceof java.util.List<?> list
-                            ? (java.util.List<String>) list
-                            : java.util.List.of((String) raw);
-                    for (String selector : selectors) assertTrue(target.methods.stream()
-                            .anyMatch(m -> selector.equals(m.name) || selector.equals(m.name + m.desc)),
-                            name + " -> " + selector);
-                }
-            }
+    @Test void bothTemporaryWeaponsAreBoundAtIssueAndGuardedAgainstNativeFire() throws Exception {
+        for (String path : java.util.List.of("item/FrenzyRevolver", "event/VanillaRoleService")) {
+            var node = ClassFiles.read("com/habitrain/vanillaoverride/" + path);
+            boolean bound = false;
+            for (var method : node.methods) for (var instruction : method.instructions)
+                if (instruction instanceof MethodInsnNode call && call.owner.endsWith("/BoundItemApi")
+                        && call.name.equals("markTemporaryBound")) bound = true;
+            assertTrue(bound, path);
         }
+        var guards = ClassFiles.read("com/habitrain/vanillaoverride/event/VanillaBalance");
+        var events = new java.util.HashSet<String>();
+        for (var method : guards.methods) for (var instruction : method.instructions)
+            if (instruction instanceof FieldInsnNode field) events.add(field.name);
+        assertTrue(events.containsAll(java.util.List.of("BEFORE_GUN_FIRE", "PHASE_SECURITY_GUARD",
+                "ALLOW_PICKUP", "ENTITY_LOAD", "BEFORE_SHOP_PURCHASE")));
     }
 }

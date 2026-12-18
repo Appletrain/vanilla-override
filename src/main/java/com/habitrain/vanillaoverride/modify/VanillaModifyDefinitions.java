@@ -54,6 +54,7 @@ public final class VanillaModifyDefinitions {
     public static final ResourceLocation STALKER = VanillaOverrideIds.noellesRole("stalker");
     public static final ResourceLocation DELAYER = VanillaOverrideIds.id("delayer");
     public static final ResourceLocation MERCENARY = VanillaOverrideIds.noellesRole("mercenary");
+    public static final int BONE_STAFF_INFECTION = 35;
     public static final ResourceLocation UNDEAD_LORD = VanillaOverrideIds.noellesRole("undead_lord");
     public static final ResourceLocation BLOOD_FEUDIST = VanillaOverrideIds.noellesRole("blood_feudist");
 
@@ -206,10 +207,7 @@ public final class VanillaModifyDefinitions {
                     if (frenzy == null) return false;
                     if (!frenzy.startFrenzy()) return false;
                     sp.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 60 * 20);
-                    // 立刻换上疯魔左轮；此后每 tick 由 tickFrenzyRevolver 维持这条不变量。
-                    // “买疯魔时手枪冷却立刻刷新一次”也在这一步里做（首次装备时清
-                    // TMMItems.REVOLVER 的冷却），见 FrenzyRevolver#syncEquipment。
-                    FrenzyRevolver.equipNow(sp);
+
                     return true;
                 }
                 @Override
@@ -492,8 +490,8 @@ public final class VanillaModifyDefinitions {
                 @Override public boolean canBuy(Player player) {
                     return super.canBuy(player) && player instanceof ServerPlayer sp
                             && com.habitrain.vanillaoverride.role.VanillaRoleAccess.hasModifiedRole(sp, MERCENARY)
-                            && com.habitrain.vanillaoverride.component.VanillaComponents.MERCENARY.get(sp).getShieldLayers() == 0
-                            && com.habitrain.vanillaoverride.component.VanillaComponents.MERCENARY.get(sp).getContractState()
+                            && com.habitrain.vanillaoverride.component.VanillaComponents.MERCENARY.getOrCreate(sp).getShieldLayers() == 0
+                            && com.habitrain.vanillaoverride.component.VanillaComponents.MERCENARY.getOrCreate(sp).getContractState()
                                 != com.habitrain.vanillaoverride.component.MercenaryComponent.ContractState.TASK_ACTIVE;
                 }
                 @Override public boolean onBuy(Player player) {
@@ -516,6 +514,9 @@ public final class VanillaModifyDefinitions {
         .shopTransform((original, server, resolvedEntries) -> {
             List<ShopEntry> out = new ArrayList<>();
             for (ShopEntry entry : resolvedEntries) {
+                if (entry.stack().is(VanillaItems.FAKE_REVOLVER) || entry.stack().is(ModItems.FAKE_REVOLVER)) {
+                    continue;
+                }
                 out.add(new com.habitrain.vanillaoverride.event.PricedShopEntry(entry, com.habitrain.vanillaoverride.event.RoleRules.halfPrice(entry.price())));
             }
             return out;

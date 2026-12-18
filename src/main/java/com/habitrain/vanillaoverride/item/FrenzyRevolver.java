@@ -89,14 +89,7 @@ public final class FrenzyRevolver {
      * 它一直是 false，于是换枪和免掉枪规则会整条漏掉——这正是“疯魔了打人还掉枪”的原因。
      */
     public static boolean isFrenzyActive(Player player) {
-        if (!(player instanceof ServerPlayer sp)) return false;
-        if (!VanillaRoleService.isModifiedExecutioner(sp)) return false;
-        if (!GameUtils.isPlayerAliveAndSurvival(sp)) return false;
-        var nativeFrenzy = ShootingFrenzyPlayerComponent.KEY.maybeGet(sp).orElse(null);
-        if (nativeFrenzy == null) return false;
-        if (nativeFrenzy.inFrenzy) return true;
-        SREPlayerPsychoComponent psycho = SREPlayerPsychoComponent.KEY.maybeGet(sp).orElse(null);
-        return psycho != null && psycho.getPsychoTicks() > 0;
+        return io.wifi.starrailexpress.game.ProductionBalance.frenzy(player);
     }
 
     /** Appearance/cleanup predicate only. A marker never authorizes firing or killing. */
@@ -246,7 +239,7 @@ public final class FrenzyRevolver {
      */
     private static void syncEquipment(ServerPlayer player) {
         var frenzy = ShootingFrenzyPlayerComponent.KEY.maybeGet(player).orElse(null);
-        if (!(frenzy instanceof com.habitrain.vanillaoverride.mixin.ShootingFrenzyAccessor saved)) return;
+        if (frenzy == null) return;
 
         boolean first = APPLIED.add(player.getUUID());
         if (first) {
@@ -259,10 +252,7 @@ public final class FrenzyRevolver {
         }
         ItemStack hand = player.getMainHandItem();
 
-        ItemStack stash = saved.vanillaOverride$getSavedMainhand();
-        // Transfer ownership before changing inventory; native stop cannot copy it a second time.
-        saved.vanillaOverride$setSavedMainhand(ItemStack.EMPTY);
-        saved.vanillaOverride$setSavedMainhandSlot(-1);
+        ItemStack stash = frenzy.takeSavedMainhand();
         if (FrenzyInventoryRules.preserveInitialHand(first,
                 stash.isEmpty(), isFrenzyRevolver(hand), isUpstreamFrenzyGun(hand))) {
             stash = hand.copy();
@@ -280,7 +270,10 @@ public final class FrenzyRevolver {
         keep(player, rescue);
         // 无条件清空：那件物品已经由我们保管了，不清的话 stopFrenzy() 会把它再复制回主手，
         // 凭空多出一把。
-        player.setItemInHand(InteractionHand.MAIN_HAND, create());
+        ItemStack revolver = create();
+        int remaining = SREPlayerPsychoComponent.KEY.get(player).getPsychoTicks();
+        com.habitrain.core.api.item.BoundItemApi.markTemporaryBound(revolver, Math.clamp((long) remaining + 1L, 1, Integer.MAX_VALUE));
+        player.setItemInHand(InteractionHand.MAIN_HAND, revolver);
     }
 
     /**

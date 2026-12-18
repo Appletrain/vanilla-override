@@ -9,6 +9,7 @@ import com.habitrain.vanillaoverride.role.ReplacementDefinitions;
 public final class VanillaRoleExtensions implements RoleExtensionEntrypoint {
     @Override
     public void register(RoleExtensionRegistrar registrar) {
+        if (!io.wifi.starrailexpress.game.ProductionBalance.enabled()) return;
         VanillaOverrideMod.initializeContent();
         ReplacementDefinitions.register(registrar);
         VanillaModifyDefinitions.register(registrar);
