@@ -1,13 +1,32 @@
 package com.habitrain.vanillaoverride;
 
 import com.habitrain.vanillaoverride.client.VanillaOverrideKeybinds;
+import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
+import com.habitrain.vanillaoverride.role.VanillaRoleAccess;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import org.agmas.noellesroles.content.item.BoneStaffItem;
 
 public final class VanillaOverrideModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // Role HUD content is registered through Core's role_client_extensions entrypoint.
         VanillaOverrideKeybinds.register();
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            if (!(stack.getItem() instanceof BoneStaffItem)
+                    || !VanillaRoleAccess.isModified(VanillaModifyDefinitions.UNDEAD_LORD)) return;
+            for (int i = 0; i < lines.size(); i++) {
+                Component line = lines.get(i);
+                if (line.getContents() instanceof TranslatableContents text
+                        && "item.noellesroles.bone_staff.tooltip.infection".equals(text.getKey())) {
+                    lines.set(i, Component.translatable(text.getKey(), VanillaModifyDefinitions.BONE_STAFF_INFECTION)
+                            .setStyle(line.getStyle()));
+                    break;
+                }
+            }
+        });
         com.habitrain.vanillaoverride.client.RedNavyClientMusic.register();
         com.habitrain.vanillaoverride.item.ExecutionerPistolItem.installClientFire(player -> {
             var hit = io.wifi.starrailexpress.content.item.RevolverItem.getGunTarget(player);

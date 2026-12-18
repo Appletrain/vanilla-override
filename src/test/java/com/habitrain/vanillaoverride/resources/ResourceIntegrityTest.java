@@ -18,6 +18,12 @@ class ResourceIntegrityTest {
         try (var reader = Files.newBufferedReader(path)) { return JsonParser.parseReader(reader).getAsJsonObject(); }
     }
 
+    @Test void fakeRevolverInheritsTheUpstreamModelWithoutTextureOverrides() throws Exception {
+        var model = json(RESOURCES.resolve("assets/vanilla_override/models/item/fake_revolver.json"));
+        assertEquals("noellesroles:item/fake_revolver", model.get("parent").getAsString());
+        assertFalse(model.has("textures"));
+    }
+
     @Test void everyJsonParsesAndModelsAndSoundsResolve() throws Exception {
         try (var files = Files.walk(RESOURCES)) {
             for (Path path : files.filter(p -> p.toString().endsWith(".json")).toList()) {

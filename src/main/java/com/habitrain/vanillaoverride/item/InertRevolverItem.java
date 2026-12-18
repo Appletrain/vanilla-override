@@ -21,7 +21,7 @@ public final class InertRevolverItem extends RevolverItem {
         if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.pass(stack);
         if (player instanceof ServerPlayer serverPlayer) {
             level.playSound(null, player.getX(), player.getEyeY(), player.getZ(),
-                    TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5F, 1.0F);
+                    TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5.0F, 1.0F);
             serverPlayer.getCooldowns().addCooldown(this, 10);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
