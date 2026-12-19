@@ -1,18 +1,18 @@
 package com.habitrain.vanillaoverride.role;
 
-import com.habitrain.core.api.role.v2.RoleExtensionRegistrar;
-import com.habitrain.core.api.role.v2.RoleKey;
-import com.habitrain.core.api.role.v2.book.RoleBookContent;
-import com.habitrain.core.api.role.v2.definition.ReplacementIdentity;
-import com.habitrain.core.api.role.v2.definition.RoleCompatibilityProfile;
-import com.habitrain.core.api.role.v2.definition.RoleDefinition;
-import com.habitrain.core.api.role.v2.definition.RoleEconomyProfile;
-import com.habitrain.core.api.role.v2.definition.RoleFactionProfile;
-import com.habitrain.core.api.role.v2.definition.RoleInventoryProfile;
-import com.habitrain.core.api.role.v2.definition.RolePresentation;
-import com.habitrain.core.api.role.v2.definition.RoleReplacement;
-import com.habitrain.core.api.role.v2.definition.RoleSpawnProfile;
-import com.habitrain.core.api.role.v2.skill.RoleSkillSpec;
+import com.habitrain.core.api.role.v3.RoleBindings;
+import com.habitrain.core.api.role.v3.RoleKey;
+import com.habitrain.core.api.role.v3.book.RoleBookContent;
+import com.habitrain.core.api.role.v3.definition.ReplacementIdentity;
+import com.habitrain.core.api.role.v3.definition.RoleCompatibilityProfile;
+import com.habitrain.core.api.role.v3.definition.RoleDefinition;
+import com.habitrain.core.api.role.v3.definition.RoleEconomyProfile;
+import com.habitrain.core.api.role.v3.definition.RoleFactionProfile;
+import com.habitrain.core.api.role.v3.definition.RoleInventoryProfile;
+import com.habitrain.core.api.role.v3.definition.RolePresentation;
+import com.habitrain.core.api.role.v3.definition.RoleReplacement;
+import com.habitrain.core.api.role.v3.definition.RoleSpawnProfile;
+import com.habitrain.core.api.role.v3.skill.RoleSkillSpec;
 import com.habitrain.vanillaoverride.VanillaOverrideIds;
 import com.habitrain.vanillaoverride.book.VanillaRoleBooks;
 import com.habitrain.vanillaoverride.component.VanillaComponents;
@@ -29,7 +29,7 @@ import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Core v2 REPLACE declarations. All builders are submitted from the entrypoint transaction. */
+/** Core v3 REPLACE declarations. All builders are submitted from the entrypoint transaction. */
 public final class ReplacementDefinitions {
     public static final ResourceLocation CREEPER_ID = VanillaOverrideIds.id("creeper");
     public static final ResourceLocation CREEPER_TARGET = VanillaOverrideIds.bounsRole("creeper");
@@ -43,7 +43,7 @@ public final class ReplacementDefinitions {
 
     private ReplacementDefinitions() {}
 
-    public static void register(RoleExtensionRegistrar registrar) {
+    public static void register(RoleBindings registrar) {
         registrar.replace(RoleReplacement.builder(CREEPER_TARGET_KEY, creeper())
                 .identity(ReplacementIdentity.NEW_ID_WITH_ALIAS)
                 .entryKey("creeper_replace")
@@ -54,8 +54,8 @@ public final class ReplacementDefinitions {
                 .build());
 
         // A definition has a fixed presentation color. Keep the deployed rainbow behavior as
-        // a v2 overlay so it is evaluated when the live role is resolved.
-        registrar.modify(com.habitrain.core.api.role.v2.definition.RolePatch.builder(CREEPER_KEY)
+        // a v3 overlay so it is evaluated when the live role is resolved.
+        registrar.modify(com.habitrain.core.api.role.v3.definition.RolePatch.builder(CREEPER_KEY)
                 .entryKey("creeper_color")
                 .colorProvider((original, server) -> {
                     long now = System.currentTimeMillis();

@@ -1,9 +1,9 @@
 package com.habitrain.vanillaoverride.client;
 
-import com.habitrain.core.api.role.v2.RoleKey;
-import com.habitrain.core.api.role.v2.client.RoleClientExtensionEntrypoint;
-import com.habitrain.core.api.role.v2.client.RoleClientExtensionRegistrar;
-import com.habitrain.core.api.role.v2.client.RoleHudWidget;
+import com.habitrain.core.api.role.v3.RoleKey;
+import com.habitrain.core.api.role.v3.RoleClientBehaviorBootstrap;
+import com.habitrain.core.api.role.v3.client.RoleClientBindings;
+import com.habitrain.core.api.role.v3.client.RoleHudWidget;
 import com.habitrain.vanillaoverride.VanillaOverrideIds;
 import com.habitrain.vanillaoverride.component.DelayerComponent;
 import com.habitrain.vanillaoverride.component.VanillaComponents;
@@ -13,13 +13,13 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/** Core v2 client declaration for the Delayer mark widget. */
-public final class VanillaOverrideHud implements RoleClientExtensionEntrypoint {
+/** Core v3 client declaration for the Delayer mark widget. */
+public final class VanillaOverrideHud implements RoleClientBehaviorBootstrap {
     private static final ResourceLocation DELAYER_ID = VanillaOverrideIds.id("delayer");
     private static final RoleKey DELAYER = RoleKey.of(DELAYER_ID);
 
     @Override
-    public void register(RoleClientExtensionRegistrar registrar) {
+    public void register(RoleClientBindings registrar) {
         if (!io.wifi.starrailexpress.game.ProductionBalance.enabled()) return;
         registrar.hudWidget(
                 VanillaOverrideIds.id("delayer_mark"),

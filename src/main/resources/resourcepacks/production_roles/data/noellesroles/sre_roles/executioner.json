@@ -1,0 +1,39 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:killer",
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "vanilla_override:executioner_retarget",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 325
+        },
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 150
+        },
+        {
+          "item": "trainmurdermystery:revolver",
+          "cost": 150
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 50
+        }
+      ]
+    }
+  }
+}

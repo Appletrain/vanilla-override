@@ -1,0 +1,31 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:killer",
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "vanilla_override:mercenary_contract",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 150
+        },
+        {
+          "item": "vanilla_override:mercenary_contract",
+          "cost": 0
+        },
+        {
+          "item": "vanilla_override:mercenary_shield",
+          "cost": 100
+        }
+      ]
+    }
+  }
+}

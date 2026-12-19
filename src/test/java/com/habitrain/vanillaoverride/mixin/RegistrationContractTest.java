@@ -20,7 +20,7 @@ class RegistrationContractTest {
         for (var method : modify.methods) for (var instruction : method.instructions) {
             if (!(instruction instanceof MethodInsnNode call)) continue;
             if (method.name.equals("register") && call.owner.equals(modify.name)) called.add(call.name);
-            if (call.owner.endsWith("/RoleExtensionRegistrar") && call.name.equals("modify")) submissions++;
+            if (call.owner.endsWith("/RoleBindings") && call.name.equals("modify")) submissions++;
             assertNotEquals("registerRole", call.name, "provider must not directly register SRE roles");
         }
         assertEquals(Set.of("registerOldMan", "registerExampler", "registerExecutioner", "registerAttendant",
@@ -33,7 +33,7 @@ class RegistrationContractTest {
         int replace = 0, overlay = 0;
         Set<String> keys = new HashSet<>();
         for (var method : replacement.methods) for (var instruction : method.instructions) {
-            if (instruction instanceof MethodInsnNode call && call.owner.endsWith("/RoleExtensionRegistrar")) {
+            if (instruction instanceof MethodInsnNode call && call.owner.endsWith("/RoleBindings")) {
                 if (call.name.equals("replace")) replace++;
                 if (call.name.equals("modify")) overlay++;
             }
@@ -54,9 +54,9 @@ class RegistrationContractTest {
         var slots = ClassFiles.read("com/habitrain/vanillaoverride/component/VanillaComponents");
         assertEquals(6, slots.fields.stream().filter(f -> f.desc.endsWith("/SparseRoleSlotKey;")).count());
         assertEquals("com.habitrain.vanillaoverride.VanillaRoleExtensions",
-                entries.getAsJsonArray("habitrain:role_extensions").get(0).getAsString());
+                entries.getAsJsonArray("sre:role_bootstrap").get(0).getAsString());
         assertEquals("com.habitrain.vanillaoverride.client.VanillaOverrideHud",
-                entries.getAsJsonArray("habitrain:role_client_extensions").get(0).getAsString());
+                entries.getAsJsonArray("sre:role_client_bootstrap").get(0).getAsString());
         assertEquals(">=2.2.0", metadata.getAsJsonObject("depends").get("habitrain_core").getAsString());
         var hud = ClassFiles.read("com/habitrain/vanillaoverride/client/VanillaOverrideHud");
         boolean key = false;

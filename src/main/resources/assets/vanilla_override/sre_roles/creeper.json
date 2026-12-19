@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF00F3"
+  },
+  "localization": {
+    "name_key": "role.vanilla_override.creeper.name",
+    "intro_key": "role.vanilla_override.creeper.intro",
+    "announcement_key": "announcement.sre.role.vanilla_override.creeper"
+  }
+}

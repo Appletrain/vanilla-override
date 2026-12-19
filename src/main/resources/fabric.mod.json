@@ -16,10 +16,10 @@
     "client": [
       "com.habitrain.vanillaoverride.VanillaOverrideModClient"
     ],
-    "habitrain:role_extensions": [
+    "sre:role_bootstrap": [
       "com.habitrain.vanillaoverride.VanillaRoleExtensions"
     ],
-    "habitrain:role_client_extensions": [
+    "sre:role_client_bootstrap": [
       "com.habitrain.vanillaoverride.client.VanillaOverrideHud"
     ]
   },

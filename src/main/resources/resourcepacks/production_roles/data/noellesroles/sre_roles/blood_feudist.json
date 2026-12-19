@@ -1,0 +1,39 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:killer",
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "vanilla_override:blood_feudist_toggle",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "vanilla_override:fake_revolver",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 275
+        },
+        {
+          "item": "vanilla_override:pickup_block",
+          "cost": 100
+        }
+      ]
+    }
+  }
+}

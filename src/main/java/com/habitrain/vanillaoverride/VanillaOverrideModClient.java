@@ -12,7 +12,7 @@ import org.agmas.noellesroles.content.item.BoneStaffItem;
 public final class VanillaOverrideModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        // Role HUD content is registered through Core's role_client_extensions entrypoint.
+        // Role HUD content is registered through the sre:role_client_bootstrap entrypoint.
         VanillaOverrideKeybinds.register();
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             if (!(stack.getItem() instanceof BoneStaffItem)

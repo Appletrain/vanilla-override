@@ -126,5 +126,9 @@
   "skill.vanilla_override.mercenary.contract": "Contract Status",
   "skill.vanilla_override.undead_lord.gather": "Gather Undead (10 coins)",
   "tooltip.vanilla_override.executioner_pistol.employer": "Employer: %s",
-  "tooltip.vanilla_override.executioner_pistol.targets": "Only the bound mercenary or employer; consumed on one successful kill"
+  "tooltip.vanilla_override.executioner_pistol.targets": "Only the bound mercenary or employer; consumed on one successful kill",
+  "announcement.sre.role.vanilla_override.creeper": "Creeper",
+  "announcement.sre.role.vanilla_override.delayer": "Delayer",
+  "role.vanilla_override.creeper.intro": "Unlimited stamina and cycling role color. Shop offers a knife and lockpick for 130 coins each. Spend 300 coins to ignite manually, then 75 to detonate immediately with a 6-block radius. A lethal gunshot instead starts a three-second fuse with Slowness II. Further deaths are blocked during the fuse; expiry explodes in a 5-block radius and kills the Creeper.",
+  "role.vanilla_override.delayer.intro": "Uses the native killer knife/shop, unlimited stamina and a visible round timer. Mark one visible living player within 3 blocks, with a 60-second cooldown; a new mark replaces the old one and shares gunshot life-debt eligibility. A lethal gunshot grants 15 seconds of Speed I/Resistance V before VOODOO settlement. Changing marks, owner death, role change or disconnect never forgives a started debt. The first downward crossing of 85 seconds adds 30 seconds to the round timer; each successful kill adds 20 seconds. Camera shears cost 60 coins and disable a camera within 6 blocks for 90 seconds, resetting the camera on early end or shutdown. Only the current Delayer sees mark name/online status in the HUD."
 }

@@ -3,12 +3,12 @@ package com.habitrain.vanillaoverride.modify;
 import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
-import com.habitrain.core.api.role.v2.RoleExtensionRegistrar;
-import com.habitrain.core.api.role.v2.RoleKey;
-import com.habitrain.core.api.role.v2.book.RoleBookPatch;
-import com.habitrain.core.api.role.v2.definition.RolePatch;
-import com.habitrain.core.api.role.v2.skill.RoleSkillPatch;
-import com.habitrain.core.api.role.v2.skill.RoleSkillSpec;
+import com.habitrain.core.api.role.v3.RoleBindings;
+import com.habitrain.core.api.role.v3.RoleKey;
+import com.habitrain.core.api.role.v3.book.RoleBookPatch;
+import com.habitrain.core.api.role.v3.definition.RolePatch;
+import com.habitrain.core.api.role.v3.skill.RoleSkillPatch;
+import com.habitrain.core.api.role.v3.skill.RoleSkillSpec;
 import com.habitrain.vanillaoverride.VanillaOverrideIds;
 import com.habitrain.vanillaoverride.book.VanillaRoleBooks;
 import com.habitrain.vanillaoverride.event.VanillaEvents;
@@ -67,7 +67,7 @@ public final class VanillaModifyDefinitions {
     private VanillaModifyDefinitions() {
     }
 
-    public static void register(RoleExtensionRegistrar registrar) {
+    public static void register(RoleBindings registrar) {
         registerOldMan(registrar);
         registerExampler(registrar);
         registerExecutioner(registrar);
@@ -107,7 +107,7 @@ public final class VanillaModifyDefinitions {
         return RoleSkillSpec.of(definition);
     }
 
-    private static void registerOldMan(RoleExtensionRegistrar registrar) {
+    private static void registerOldMan(RoleBindings registrar) {
         registrar.modify(base(
                 "oldman_complete",
                 "老人调整",
@@ -145,7 +145,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerExampler(RoleExtensionRegistrar registrar) {
+    private static void registerExampler(RoleBindings registrar) {
         registrar.modify(base(
                 "exampler_complete",
                 "小镇做题家调整",
@@ -187,7 +187,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerExecutioner(RoleExtensionRegistrar registrar) {
+    private static void registerExecutioner(RoleBindings registrar) {
         registrar.modify(base(
                 "executioner_complete",
                 "刽子手调整",
@@ -239,7 +239,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerAttendant(RoleExtensionRegistrar registrar) {
+    private static void registerAttendant(RoleBindings registrar) {
         registrar.modify(base(
                 "attendant_complete",
                 "乘务员调整",
@@ -257,7 +257,7 @@ public final class VanillaModifyDefinitions {
                 ).cooldownSeconds(60).showOnHud(true).build()))).build());
     }
 
-    private static void registerGlitchRobot(RoleExtensionRegistrar registrar) {
+    private static void registerGlitchRobot(RoleBindings registrar) {
         registrar.modify(base(
                 "glitch_robot_complete",
                 "故障机器人调整",
@@ -267,7 +267,7 @@ public final class VanillaModifyDefinitions {
         ).build());
     }
 
-    private static void registerShadowGuard(RoleExtensionRegistrar registrar) {
+    private static void registerShadowGuard(RoleBindings registrar) {
         registrar.modify(base(
                 "shadow_guard_complete",
                 "暗卫说明补全",
@@ -307,7 +307,7 @@ public final class VanillaModifyDefinitions {
         return true;
     }
 
-    private static void registerBetterVigilante(RoleExtensionRegistrar registrar) {
+    private static void registerBetterVigilante(RoleBindings registrar) {
         registrar.modify(base(
                 "better_vigilante_music",
                 "红海军调整",
@@ -317,7 +317,7 @@ public final class VanillaModifyDefinitions {
         ).build());
     }
 
-    private static void registerNinja(RoleExtensionRegistrar registrar) {
+    private static void registerNinja(RoleBindings registrar) {
         registrar.modify(base(
                 "ninja_discount",
                 "忍者调整",
@@ -344,7 +344,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerWindYaose(RoleExtensionRegistrar registrar) {
+    private static void registerWindYaose(RoleBindings registrar) {
         registrar.modify(base(
                 "wind_yaose_potion",
                 "风精灵调整",
@@ -363,7 +363,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerGambler(RoleExtensionRegistrar registrar) {
+    private static void registerGambler(RoleBindings registrar) {
         registrar.modify(base(
                 "gambler_price",
                 "赌徒调整",
@@ -383,7 +383,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerStalkerModify(RoleExtensionRegistrar registrar) {
+    private static void registerStalkerModify(RoleBindings registrar) {
         registrar.modify(base(
                 "stalker_mechanics",
                 "潜行者调整",
@@ -444,7 +444,7 @@ public final class VanillaModifyDefinitions {
         return component == null ? 0 : component.phase;
     }
 
-    private static void registerDelayerModify(RoleExtensionRegistrar registrar) {
+    private static void registerDelayerModify(RoleBindings registrar) {
         registrar.modify(RolePatch.builder(RoleKey.of(DELAYER))
                 .entryKey("delayer_mechanics")
                 .shopTransform((original, server, resolvedEntries) -> {
@@ -469,7 +469,7 @@ public final class VanillaModifyDefinitions {
                 .build());
     }
 
-    private static void registerMercenaryModify(RoleExtensionRegistrar registrar) {
+    private static void registerMercenaryModify(RoleBindings registrar) {
         registrar.modify(base(
                 "mercenary_mechanics",
                 "雇佣兵调整",
@@ -504,7 +504,7 @@ public final class VanillaModifyDefinitions {
         )).build());
     }
 
-    private static void registerUndeadLordModify(RoleExtensionRegistrar registrar) {
+    private static void registerUndeadLordModify(RoleBindings registrar) {
         registrar.modify(base(
                 "undead_lord_mechanics",
                 "亡灵之主调整",
@@ -526,7 +526,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerBloodFeudistModify(RoleExtensionRegistrar registrar) {
+    private static void registerBloodFeudistModify(RoleBindings registrar) {
         registrar.modify(base(
                 "blood_feudist_mechanics",
                 "仇杀客调整",
@@ -570,7 +570,7 @@ public final class VanillaModifyDefinitions {
         }).build());
     }
 
-    private static void registerPatroller(RoleExtensionRegistrar registrar) {
+    private static void registerPatroller(RoleBindings registrar) {
         registrar.modify(base(
                 "patroller_price",
                 "巡警调整",

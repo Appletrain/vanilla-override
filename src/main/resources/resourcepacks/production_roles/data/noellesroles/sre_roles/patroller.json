@@ -1,0 +1,14 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:vigilante",
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:revolver",
+          "cost": 275
+        }
+      ]
+    }
+  }
+}

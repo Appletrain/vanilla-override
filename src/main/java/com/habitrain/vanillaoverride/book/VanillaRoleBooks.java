@@ -1,7 +1,7 @@
 package com.habitrain.vanillaoverride.book;
 
-import com.habitrain.core.api.role.v2.book.RoleBookContent;
-import com.habitrain.core.api.role.v2.book.RoleBookPage;
+import com.habitrain.core.api.role.v3.book.RoleBookContent;
+import com.habitrain.core.api.role.v3.book.RoleBookPage;
 import net.minecraft.network.chat.Component;
 
 public final class VanillaRoleBooks {
@@ -15,7 +15,7 @@ public final class VanillaRoleBooks {
         return Component.translatable("rolebook.vanilla_override." + roleId + ".simple");
     }
 
-    /** Complete v2 REPLACE book content. Pages are provider-owned and defensively copied by Core. */
+    /** Complete v3 REPLACE book content. Pages are provider-owned and defensively copied by Core. */
     public static RoleBookContent replacement(String roleId) {
         return RoleBookContent.of(
                 RoleBookPage.of(

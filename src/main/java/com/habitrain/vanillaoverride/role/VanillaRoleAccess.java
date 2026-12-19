@@ -1,11 +1,11 @@
 package com.habitrain.vanillaoverride.role;
 
 import io.wifi.starrailexpress.contract.match.PlayerParticipation;
-import com.habitrain.core.api.role.v2.EffectiveRole;
-import com.habitrain.core.api.role.v2.RoleCatalogApi;
-import com.habitrain.core.api.role.v2.RoleKey;
-import com.habitrain.core.api.role.v2.RoleSnapshot;
-import com.habitrain.core.api.role.v2.RoleSnapshotId;
+import com.habitrain.core.api.role.v3.EffectiveRole;
+import com.habitrain.core.api.role.v3.RoleCatalogApi;
+import com.habitrain.core.api.role.v3.RoleKey;
+import com.habitrain.core.api.role.v3.RoleSnapshot;
+import com.habitrain.core.api.role.v3.RoleSnapshotId;
 import com.habitrain.vanillaoverride.VanillaOverrideIds;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -16,7 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Read-only v2 catalog access plus the live SRE-role identity guard. */
+/** Read-only v3 catalog access plus the live SRE-role identity guard. */
 public final class VanillaRoleAccess {
     public static final ResourceLocation CREEPER_ID = VanillaOverrideIds.id("creeper");
     public static final ResourceLocation CREEPER_TARGET = VanillaOverrideIds.bounsRole("creeper");

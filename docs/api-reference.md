@@ -1,6 +1,6 @@
 # 哈比列车核心 (HabiTrain Core) — 历史 API 参考手册（不可作为当前接入依据）
 
-> 2026-12-04：此文件是 2026-07-26 的历史快照，下面的 v1 角色覆盖类型已从 Core 移除，示例不可复制到当前生产代码。当前依赖固定 Core 2.0.40 / role API v2。以本项目 `.claude/skills/using-habitrain-role-override/SKILL.md`、`VanillaRoleExtensions`、`ReplacementDefinitions`、`VanillaModifyDefinitions` 的实际 v2 声明及工作区 `.trellis/spec/habitrain_core/api/role-extension-api-v2.md` 为准。不得按历史文档恢复六 REPLACE、直接全局注册角色或引用 Core 内部实现。
+> 本文为 2026-07-26 的历史快照，旧角色覆盖示例已经失效。当前使用 SRE V3 的 `sre:role_bootstrap`、`sre:role_client_bootstrap` 和 Core 2.2.0 的 `api.role.v3`。参见[接入指南](../../habitrain-core/docs/role-registry-v3.md) 和本仓 `VanillaRoleExtensions`。
 
 
 > **模组 ID:** `habitrain_core`  

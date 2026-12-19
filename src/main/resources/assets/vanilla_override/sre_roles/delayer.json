@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#6464C8"
+  },
+  "localization": {
+    "name_key": "role.vanilla_override.delayer.name",
+    "intro_key": "role.vanilla_override.delayer.intro",
+    "announcement_key": "announcement.sre.role.vanilla_override.delayer"
+  }
+}

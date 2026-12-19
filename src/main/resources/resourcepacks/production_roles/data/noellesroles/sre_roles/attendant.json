@@ -1,0 +1,13 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:civilian",
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:attendant_light",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ]
+}

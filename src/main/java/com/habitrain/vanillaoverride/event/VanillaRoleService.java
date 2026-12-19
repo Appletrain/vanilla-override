@@ -72,7 +72,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Event integration for v2 replacements and upstream MODIFY roles. Stateful mark/camera
+ * Event integration for v3 replacements and upstream MODIFY roles. Stateful mark/camera
  * and entity ownership are delegated to their round-scoped domain runtimes.
  */
 public final class VanillaRoleService {
@@ -273,7 +273,7 @@ public final class VanillaRoleService {
         Vec3 look = player.getLookAngle();
         for (ServerPlayer other : player.serverLevel().players()) {
             if (other == player || !PlayerParticipation.isActive(other)) continue;
-            if (com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, other.getUUID())
+            if (com.habitrain.core.api.role.v3.SkillTargetGuardApi.isServerTargetBlocked(player, other.getUUID())
                     || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, other)) {
                 continue;
             }
@@ -359,7 +359,7 @@ public final class VanillaRoleService {
     public static boolean infectWithBoneWand(ServerPlayer owner, ServerPlayer target, ItemStack wand) {
         if (!isUndeadLord(owner) || owner == target
                 || !PlayerParticipation.isActive(target)
-                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(owner, target.getUUID())
+                || com.habitrain.core.api.role.v3.SkillTargetGuardApi.isServerTargetBlocked(owner, target.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(owner, target)
                 || !wand.is(VanillaItems.BONE_WAND)) return false;
         if (!addInfection(owner, target, VanillaModifyDefinitions.BONE_STAFF_INFECTION)) return false;
@@ -706,7 +706,7 @@ public final class VanillaRoleService {
         if (isMercenary(player) || game == null || !game.isRunning() || game.getRole(player) == null
                 || MercenaryContractItem.isSigned(stack) || clicked == player
                 || !PlayerParticipation.isActive(clicked)
-                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(player, clicked.getUUID())
+                || com.habitrain.core.api.role.v3.SkillTargetGuardApi.isServerTargetBlocked(player, clicked.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(player, clicked)) return false;
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.maybeGet(player).orElse(null);
         if (shop == null || shop.balance < 50 || clicked.serverLevel() != player.serverLevel()
@@ -730,7 +730,7 @@ public final class VanillaRoleService {
         ServerPlayer target = mercenary.getServer().getPlayerList().getPlayer(targetId);
         if (employer == null || target == null || !PlayerParticipation.isActive(employer)
                 || !PlayerParticipation.isActive(target)
-                || com.habitrain.core.api.role.v2.SkillTargetGuardApi.isServerTargetBlocked(mercenary, target.getUUID())
+                || com.habitrain.core.api.role.v3.SkillTargetGuardApi.isServerTargetBlocked(mercenary, target.getUUID())
                 || !io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(mercenary, target)
                 || employer.serverLevel() != mercenary.serverLevel() || target.serverLevel() != mercenary.serverLevel()) return false;
         var shop = SREPlayerShopComponent.KEY.maybeGet(mercenary).orElse(null);

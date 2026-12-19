@@ -1,0 +1,14 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:loose_end",
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:once_revolver",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

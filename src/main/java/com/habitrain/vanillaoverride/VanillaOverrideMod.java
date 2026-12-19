@@ -29,6 +29,10 @@ public final class VanillaOverrideMod implements ModInitializer {
         initializeContent();
         if (io.wifi.starrailexpress.game.ProductionBalance.enabled()) {
             io.wifi.starrailexpress.game.ProductionBalance.install(com.habitrain.vanillaoverride.event.VanillaBalance.INSTANCE);
+            net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+                    VanillaOverrideIds.id("production_roles"),
+                    net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(VanillaOverrideIds.MOD_ID).orElseThrow(),
+                    net.fabricmc.fabric.api.resource.ResourcePackActivationType.ALWAYS_ENABLED);
             VanillaEvents.register();
             com.habitrain.vanillaoverride.event.VanillaBalance.registerGuards();
         }

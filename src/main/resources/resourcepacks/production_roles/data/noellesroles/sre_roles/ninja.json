@@ -1,0 +1,26 @@
+{
+  "load_mode": "merge",
+  "faction": "starrailexpress:killer",
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:ninja_knife",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:ninja_shuriken",
+          "cost": 225
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 50
+        }
+      ]
+    }
+  }
+}

@@ -1,14 +1,14 @@
 package com.habitrain.vanillaoverride;
 
-import com.habitrain.core.api.role.v2.RoleExtensionEntrypoint;
-import com.habitrain.core.api.role.v2.RoleExtensionRegistrar;
+import com.habitrain.core.api.role.v3.RoleBehaviorBootstrap;
+import com.habitrain.core.api.role.v3.RoleBindings;
 import com.habitrain.vanillaoverride.modify.VanillaModifyDefinitions;
 import com.habitrain.vanillaoverride.role.ReplacementDefinitions;
 
-/** Common Core v2 provider. Registration is transactional and happens exactly once per bootstrap. */
-public final class VanillaRoleExtensions implements RoleExtensionEntrypoint {
+/** Common Core v3 provider. Registration is transactional and happens exactly once per bootstrap. */
+public final class VanillaRoleExtensions implements RoleBehaviorBootstrap {
     @Override
-    public void register(RoleExtensionRegistrar registrar) {
+    public void register(RoleBindings registrar) {
         if (!io.wifi.starrailexpress.game.ProductionBalance.enabled()) return;
         VanillaOverrideMod.initializeContent();
         ReplacementDefinitions.register(registrar);

@@ -3,7 +3,7 @@ package com.habitrain.vanillaoverride.role;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Compatibility facade for Core v2 replacement guards. */
+/** Compatibility facade for Core v3 replacement guards. */
 public final class ReplacementRoleGuards {
     private ReplacementRoleGuards() {}
 

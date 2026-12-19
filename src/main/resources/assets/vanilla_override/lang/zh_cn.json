@@ -126,5 +126,9 @@
   "skill.vanilla_override.mercenary.contract": "契约状态",
   "skill.vanilla_override.undead_lord.gather": "召集亡灵（10金币）",
   "tooltip.vanilla_override.executioner_pistol.employer": "雇主：%s",
-  "tooltip.vanilla_override.executioner_pistol.targets": "仅可击杀绑定雇佣兵或雇主；成功一次即消耗"
+  "tooltip.vanilla_override.executioner_pistol.targets": "仅可击杀绑定雇佣兵或雇主；成功一次即消耗",
+  "announcement.sre.role.vanilla_override.creeper": "苦力怕",
+  "announcement.sre.role.vanilla_override.delayer": "滞时鬼",
+  "role.vanilla_override.creeper.intro": "无限体力，角色颜色循环变化。商店保留刀与开锁器（各130金币）。技能花费300金币主动引燃，随后可花75金币立即引爆并扩大范围至6格。被枪械击杀会取消死亡并引燃3秒，获得缓慢II；引燃期间不会再次死亡，到期半径5格自爆并死亡。",
+  "role.vanilla_override.delayer.intro": "使用原版杀手刀与商店，拥有无限体力并可看倒计时。技能标记3格内可见的一个存活玩家，冷却60秒；新标记替换旧标记，共享枪击临时生命资格。本人或被标记者被枪械击杀时获得15秒速度I与抗性V，暂缓死亡，到期按VOODOO结算；转移标记、滞时鬼死亡、换职或断线不会取消已经开始的债务。回合倒计时首次从85秒以上降至85秒以下时增加30秒；每次成功击杀增加20秒。60金币摄像头剪刀可禁用6格内摄像头90秒，提前结束或停服会恢复摄像头状态。HUD只向当前滞时鬼显示标记名称与在线状态。"
 }

@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "legacy_aliases": [
+    "bouns:creeper"
+  ],
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "vanilla_override:creeper_primed",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 130
+        }
+      ]
+    }
+  },
+  "state_slot": "vanilla_override:creeper"
+}
