@@ -84,8 +84,11 @@ public enum VanillaBalance implements RoleBalancePreset {
                 && (!stack.is(VanillaItems.FAKE_REVOLVER) || VanillaRoleService.canPickupFakeRevolver(player)));
         WeaponCombatEvents.BEFORE_GUN_FIRE.register(WeaponCombatEvents.PHASE_SECURITY_GUARD, (ctx, current) -> {
             ItemStack stack = ctx.weaponStack();
-            if (stack.is(VanillaItems.EXECUTIONER_PISTOL) || stack.is(VanillaItems.HARMLESS_REVOLVER)
-                    || stack.is(VanillaItems.FAKE_REVOLVER)) return WeaponCombatEvents.FireVerdict.Cancel.silentBlock();
+            // The bound pistol dispatches its own EXECUTIONER verdict after checking the holder.
+            if ((stack.is(VanillaItems.EXECUTIONER_PISTOL) && ctx.kind() != WeaponCombatEvents.GunKind.EXECUTIONER)
+                    || stack.is(VanillaItems.HARMLESS_REVOLVER) || stack.is(VanillaItems.FAKE_REVOLVER)) {
+                return WeaponCombatEvents.FireVerdict.Cancel.silentBlock();
+            }
             if (FrenzyRevolver.isFrenzyRevolver(stack) && !FrenzyRevolver.isFrenzyActive(ctx.shooter())) {
                 FrenzyRevolver.removeLingering(ctx.shooter());
                 return WeaponCombatEvents.FireVerdict.Cancel.silentBlock();

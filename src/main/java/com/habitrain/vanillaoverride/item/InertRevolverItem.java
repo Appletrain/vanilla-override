@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.agmas.noellesroles.gunfx.GunTracers;
 import org.jetbrains.annotations.NotNull;
 
 /** A revolver-shaped item that deliberately never sends a damage request. */
@@ -20,6 +21,7 @@ public final class InertRevolverItem extends RevolverItem {
         ItemStack stack = player.getItemInHand(hand);
         if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.pass(stack);
         if (player instanceof ServerPlayer serverPlayer) {
+            if (stack.is(VanillaItems.FAKE_REVOLVER)) GunTracers.broadcastFake(serverPlayer);
             level.playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5.0F, 1.0F);
             serverPlayer.getCooldowns().addCooldown(this, 10);

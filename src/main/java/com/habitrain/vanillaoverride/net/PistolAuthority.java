@@ -1,6 +1,5 @@
 package com.habitrain.vanillaoverride.net;
 
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -13,14 +12,25 @@ final class PistolAuthority {
 
     private PistolAuthority() {}
 
+    /** Unbound pistols are blanks. A partially bound or stolen pistol cannot even trigger. */
+    static boolean canTrigger(UUID shooter, UUID holder, UUID mercenary, UUID employer, UUID token) {
+        if (shooter == null) return false;
+        if (holder == null) return mercenary == null && employer == null && token == null;
+        return holder.equals(shooter) && mercenary != null && employer != null && token != null;
+    }
+
+    static boolean activated(UUID token, UUID activeToken, boolean activeContract) {
+        return activeContract && token != null && token.equals(activeToken);
+    }
+
     static boolean allows(Shot shot) {
         return shot.shooterLive && shot.mercenaryLive && shot.victimLive && shot.sameDimension
-                && shot.activeContract && shot.heldAndReady && shot.aimed
+                && shot.heldAndReady && shot.aimed
                 && shot.shooter != null && shot.shooter.equals(shot.holder)
                 && shot.mercenary != null && shot.employer != null && shot.victim != null
                 && !shot.shooter.equals(shot.victim)
                 && (shot.victim.equals(shot.mercenary) || shot.victim.equals(shot.employer))
-                && shot.token != null && Objects.equals(shot.token, shot.activeToken)
+                && activated(shot.token, shot.activeToken, shot.activeContract)
                 && Double.isFinite(shot.distanceSquared) && shot.distanceSquared >= 0 && shot.distanceSquared < 900;
     }
 

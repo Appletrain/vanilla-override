@@ -16,6 +16,7 @@ import com.habitrain.vanillaoverride.event.VanillaRoleService;
 import com.habitrain.vanillaoverride.item.FrenzyRevolver;
 import com.habitrain.vanillaoverride.item.VanillaItems;
 import io.wifi.starrailexpress.api.RoleSkill;
+import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import io.wifi.starrailexpress.util.ShopEntry;
@@ -209,7 +210,8 @@ public final class VanillaModifyDefinitions {
                             .ShootingFrenzyPlayerComponent.KEY.maybeGet(sp).orElse(null);
                     if (frenzy == null) return false;
                     if (!frenzy.startFrenzy()) return false;
-                    sp.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 60 * 20);
+                    sp.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE,
+                            GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.PSYCHO_MODE, 0));
 
                     return true;
                 }

@@ -31,6 +31,7 @@ import io.wifi.starrailexpress.event.OnGameTrueStarted;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.rules.ArmorRules;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -76,7 +77,6 @@ import java.util.UUID;
  * and entity ownership are delegated to their round-scoped domain runtimes.
  */
 public final class VanillaRoleService {
-    private static final int DELAYER_TEMP_LIFE_TICKS = 15 * 20;
     private static final int CREEPER_GUN_FUSE_TICKS = 3 * 20;
     private static final int CREEPER_MANUAL_FUSE_TICKS = 6 * 20;
     /** 刽子手疯魔期间左轮冷却：3.75 秒。 */
@@ -90,6 +90,13 @@ public final class VanillaRoleService {
     public static void register() {
         if (registered) return;
         registered = true;
+        // This hook also sees forced voodoo and broken-heart kills, which skip ordinary vetoes.
+        PlayerEliminationEvents.BEFORE_KILL.register(attempt -> {
+            if (ArmorRules.bypassesPsychoArmor(attempt.reason())
+                    && attempt.victim() instanceof ServerPlayer victim
+                    && DelayerRuntime.blocksSpecial(victim)) return null;
+            return attempt;
+        });
         AllowPlayerDeathWithKiller.EVENT.register(VanillaRoleService::allowDeath);
         OnPlayerDeathWithKiller.EVENT.register(VanillaRoleService::onDeathWithKiller);
         OnPlayerDeath.EVENT.register(VanillaRoleService::onDeath);
@@ -413,11 +420,9 @@ public final class VanillaRoleService {
         if (!(victim instanceof ServerPlayer dead)) return true;
         DelayerComponent delayer = VanillaComponents.DELAYER.peek(dead);
         if (delayer != null && delayer.isForceEndingTempLife()) return true;
-        if (DelayerRuntime.hasDebt(dead)) return false;
+        if (DelayerRuntime.hasDebt(dead) && !ArmorRules.bypassesPsychoArmor(reason)) return false;
         if (isGunReason(reason) && (isDelayer(dead) || isMarkedForDelayerTemporaryLife(dead))) {
-            DelayerRuntime.startDebt(dead);
-            OwnedRoleEffects.refresh(dead, "delayer_debt", MobEffects.MOVEMENT_SPEED, DELAYER_TEMP_LIFE_TICKS, 0);
-            OwnedRoleEffects.refresh(dead, "delayer_debt", MobEffects.DAMAGE_RESISTANCE, DELAYER_TEMP_LIFE_TICKS, 4);
+            DelayerRuntime.startDebt(dead, isDelayer(dead));
             return false;
         }
         if (isCreeper(dead)) {
@@ -493,6 +498,7 @@ public final class VanillaRoleService {
     private static void onDeath(Player victim, ResourceLocation reason) {
         if (!(victim instanceof ServerPlayer dead)) return;
         ServerLevel level = dead.serverLevel();
+        DelayerRuntime.onDeath(dead);
         // 疯魔中阵亡：趁物品还没被收进尸体/掉在地上，先把疯魔左轮收回，
         // 免得一把带标记的枪留在尸体里。顺带清掉死前就已经丢在地上的那些。
         PsychoRuntime.detach(dead);

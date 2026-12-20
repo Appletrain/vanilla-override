@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.contract.match.PlayerParticipation;
 import com.habitrain.vanillaoverride.component.VanillaComponents;
 import com.habitrain.vanillaoverride.role.ReplacementRoleGuards;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.content.block_entity.CameraBlockEntity;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -55,9 +56,36 @@ public final class DelayerRuntime {
                 && e.getValue().equals(player.getUUID()));
     }
 
-    public static void startDebt(ServerPlayer player) {
-        DEBTS.start(player.getUUID(), player.serverLevel(), player.getServer().getTickCount());
-        VanillaComponents.DELAYER.getOrCreate(player).startTempLife(300);
+    static void startDebt(ServerPlayer player, boolean ownShot) {
+        DEBTS.start(player.getUUID(), player.serverLevel(), player.getServer().getTickCount(), ownShot);
+        int ticks = LifeDebtLedger.DURATION;
+        VanillaComponents.DELAYER.getOrCreate(player).startTempLife(ticks);
+        if (ownShot) OwnedRoleEffects.boostSpeed(player, "delayer_debt", ticks);
+        else OwnedRoleEffects.refresh(player, "delayer_debt", MobEffects.MOVEMENT_SPEED, ticks, 0);
+        OwnedRoleEffects.refresh(player, "delayer_debt", MobEffects.DAMAGE_RESISTANCE, ticks, 4);
+    }
+
+    static boolean blocksSpecial(ServerPlayer player) {
+        var debt = DEBTS.get(player.getUUID());
+        if (debt == null) return false;
+        var state = VanillaComponents.DELAYER.peek(player);
+        if (state != null && state.isForceEndingTempLife()) return false;
+        return debt.blocksSpecial(player.serverLevel(), player.getServer().getTickCount(),
+                ReplacementRoleGuards.isDelayer(player),
+                SREPlayerPsychoComponent.KEY.get(player).getPsychoTicks() > 0);
+    }
+
+    /** A real elimination before the deadline must not kill a revived player again. */
+    static void onDeath(ServerPlayer player) {
+        if (!hasDebt(player)) return;
+        DEBTS.settled(player.getUUID());
+        VanillaComponents.DELAYER.maybePeek(player).ifPresent(state -> state.stopTempLife());
+        releaseBuffs(player);
+    }
+
+    private static void releaseBuffs(ServerPlayer player) {
+        OwnedRoleEffects.release(player, "delayer_debt", MobEffects.MOVEMENT_SPEED);
+        OwnedRoleEffects.release(player, "delayer_debt", MobEffects.DAMAGE_RESISTANCE);
     }
 
     public static boolean hasDebt(ServerPlayer player) { return DEBTS.contains(player.getUUID()); }
@@ -108,8 +136,7 @@ public final class DelayerRuntime {
                 if (remaining <= 0) {
                     // Offline expiry is collected on reconnect. It cannot be escaped by changing roles/worlds.
                     component.stopTempLife();
-                    OwnedRoleEffects.release(player, "delayer_debt", MobEffects.MOVEMENT_SPEED);
-                    OwnedRoleEffects.release(player, "delayer_debt", MobEffects.DAMAGE_RESISTANCE);
+                    releaseBuffs(player);
                     component.setForceEndingTempLife(true);
                     try {
                         GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.VOODOO);
@@ -174,8 +201,7 @@ public final class DelayerRuntime {
             var debt = DEBTS.get(player.getUUID());
             if (debt != null && debt.round() == level) {
                 VanillaComponents.DELAYER.getOrCreate(player).stopTempLife();
-                OwnedRoleEffects.release(player, "delayer_debt", MobEffects.MOVEMENT_SPEED);
-                OwnedRoleEffects.release(player, "delayer_debt", MobEffects.DAMAGE_RESISTANCE);
+                releaseBuffs(player);
             }
         }
         DEBTS.clear(level);

@@ -18,6 +18,22 @@ class PistolAuthorityTest {
                 rejectedGate == 10 ? 900 : rejectedGate == 11 ? Double.NaN : 9, rejectedGate != 6);
     }
 
+    @Test void blankFireRequiresAnUnboundPistolOrTheMatchingHolder() {
+        assertTrue(PistolAuthority.canTrigger(holder, null, null, null, null));
+        assertTrue(PistolAuthority.canTrigger(holder, holder, mercenary, employer, token));
+        assertFalse(PistolAuthority.canTrigger(holder, holder, mercenary, employer, null));
+        assertFalse(PistolAuthority.canTrigger(holder, UUID.randomUUID(), mercenary, employer, token));
+        assertFalse(PistolAuthority.canTrigger(holder, null, mercenary, employer, token));
+    }
+
+    @Test void activationRequiresALiveContractAndMatchingTokenEvenOnMiss() {
+        assertFalse(PistolAuthority.activated(null, null, true));
+        assertFalse(PistolAuthority.activated(token, token, false));
+        assertFalse(PistolAuthority.activated(token, UUID.randomUUID(), true));
+        assertTrue(PistolAuthority.activated(token, token, true));
+        assertFalse(PistolAuthority.allows(shot(9, token)), "Wrong target cannot be executed");
+    }
+
     @Test void everyFailedAuthorityGateRejectsWithoutMutation() {
         for (int gate = 0; gate <= 11; gate++) {
             UUID active = gate == 7 ? UUID.randomUUID() : token;

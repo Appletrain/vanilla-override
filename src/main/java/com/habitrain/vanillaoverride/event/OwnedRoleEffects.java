@@ -4,6 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,9 +20,31 @@ final class OwnedRoleEffects {
         MobEffectInstance instance;
         long expires;
         int amplifier;
+        MobEffectInstance previous;
+        long started;
     }
     private static final Map<Key, Owned> OWNED = new HashMap<>();
     private OwnedRoleEffects() {}
+
+    static void boostSpeed(ServerPlayer player, String source, int duration) {
+        var speed = MobEffects.MOVEMENT_SPEED;
+        var current = player.getEffect(speed);
+        if (current == null) {
+            refresh(player, source, speed, duration, 0);
+            return;
+        }
+        int amplifier = current.getAmplifier() + 1;
+        var previous = new MobEffectInstance(current);
+        if (!player.addEffect(new MobEffectInstance(speed, duration, amplifier, false, false, true))) return;
+        var owned = new Owned();
+        owned.previous = previous;
+        owned.started = player.level().getGameTime();
+        owned.expires = owned.started + duration;
+        owned.amplifier = amplifier;
+        owned.instance = player.getEffect(speed);
+        owned.sources.add(source);
+        OWNED.put(new Key(player.getUUID(), speed), owned);
+    }
 
     static void refresh(ServerPlayer player, String source, Holder<MobEffect> effect, int duration, int amplifier) {
         Key key = new Key(player.getUUID(), effect);
@@ -43,13 +66,27 @@ final class OwnedRoleEffects {
                 current.getAmplifier(), owned.amplifier);
     }
 
+    private static void removeOwned(ServerPlayer player, Holder<MobEffect> effect, Owned owned) {
+        if (!ours(player, player.getEffect(effect), owned)) return;
+        player.removeEffect(effect);
+        // Vanilla normally restores weaker effects on expiry. Early cleanup must do the same.
+        var prior = owned.previous;
+        if (prior == null) return;
+        int left = prior.isInfiniteDuration() ? -1
+                : prior.getDuration() - (int) (player.level().getGameTime() - owned.started);
+        if (left > 0 || prior.isInfiniteDuration()) {
+            player.addEffect(new MobEffectInstance(effect, left, prior.getAmplifier(),
+                    prior.isAmbient(), prior.isVisible(), prior.showIcon()));
+        }
+    }
+
     static void release(ServerPlayer player, String source, Holder<MobEffect> effect) {
         Key key = new Key(player.getUUID(), effect);
         Owned owned = OWNED.get(key);
         if (owned == null) return;
         owned.sources.remove(source);
         if (!owned.sources.isEmpty()) return;
-        if (ours(player, player.getEffect(effect), owned)) player.removeEffect(effect);
+        removeOwned(player, effect, owned);
         OWNED.remove(key);
     }
 
@@ -57,7 +94,7 @@ final class OwnedRoleEffects {
         for (Key key : Set.copyOf(OWNED.keySet())) {
             if (!key.player.equals(player.getUUID())) continue;
             Owned owned = OWNED.remove(key);
-            if (ours(player, player.getEffect(key.effect), owned)) player.removeEffect(key.effect);
+            removeOwned(player, key.effect, owned);
         }
     }
     static void clear() { OWNED.clear(); }
