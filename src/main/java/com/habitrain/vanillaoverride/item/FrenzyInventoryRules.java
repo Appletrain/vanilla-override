@@ -12,4 +12,19 @@ final class FrenzyInventoryRules {
     }
 
     static int backpackEnd(int containerSize) { return Math.min(36, containerSize); }
+
+    /**
+     * 选择疯魔结束后把大背包暂存原物归还到快捷栏的目标槽位：
+     * 优先放回进疯魔前的原快捷栏槽位；若已被占用则顺寻快捷栏首个空槽；全满返回 -1。
+     */
+    static int chooseRestoreHotbarSlot(int preferredSlot, boolean[] hotbarOccupied) {
+        if (hotbarOccupied == null || hotbarOccupied.length == 0) return -1;
+        if (preferredSlot >= 0 && preferredSlot < hotbarOccupied.length && !hotbarOccupied[preferredSlot]) {
+            return preferredSlot;
+        }
+        for (int slot = 0; slot < hotbarOccupied.length; slot++) {
+            if (!hotbarOccupied[slot]) return slot;
+        }
+        return -1;
+    }
 }

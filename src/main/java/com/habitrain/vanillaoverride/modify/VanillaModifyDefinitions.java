@@ -227,12 +227,12 @@ public final class VanillaModifyDefinitions {
             });
             out.add(new io.wifi.starrailexpress.game.KillerKnifeShopEntry(150));
             out.add(new ShopEntry(TMMItems.REVOLVER.getDefaultInstance(), 150, ShopEntry.Type.WEAPON));
-            // 100 金币熄灯：全场 20 秒黑暗，个人冷却 60 秒（沿用刽子手原版熄灯时长）
+            // 100 金币熄灯：全场 20 秒黑暗，个人冷却 90 秒
             out.add(new ShopEntry(TMMItems.BLACKOUT.getDefaultInstance(), 100, ShopEntry.Type.TOOL) {
                 @Override
                 public boolean onBuy(@NotNull Player player) {
                     boolean ok = io.wifi.starrailexpress.cca.SREPlayerShopComponent.useBlackout(player);
-                    if (ok) player.getCooldowns().addCooldown(TMMItems.BLACKOUT, 60 * 20);
+                    if (ok) player.getCooldowns().addCooldown(TMMItems.BLACKOUT, 90 * 20);
                     return ok;
                 }
             });

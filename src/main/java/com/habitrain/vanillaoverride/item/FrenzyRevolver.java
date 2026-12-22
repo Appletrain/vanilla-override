@@ -18,6 +18,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,9 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>残月的 {@code startFrenzy()} 只是往主手塞一把普通 {@code TMMItems.REVOLVER}，
  * 和玩家自己的手枪完全同款——既看不出区别，主手已经有枪时还会被直接顶掉。
- * 本模组改成：把玩家原本主手的武器原样收进背包（不掉落、不复制），主手换成
- * 带自定义名称、且打了本模组标记的“疯魔左轮”。标记用于疯魔结束后精确回收，
- * 免得玩家用改名的方式把普通左轮混进来。
+ * 本模组改成：把玩家原本主手的武器原样暂存进背包 9..35（不掉落、不复制），主手换成
+ * 带自定义名称、且打了本模组标记的“疯魔左轮”；疯魔结束回收疯魔左轮后，再把暂存的
+ * 原物品搬回快捷栏原槽位（SRE 的精简背包只暴露 0..8 快捷栏，不搬回则对玩家不可见）。
  *
  * <p>枪的物品本体仍然是 {@code TMMItems.REVOLVER}，所以开火、伤害、掉枪、
  * 目标限制等残月逻辑一视同仁；冷却由 {@code VanillaRoleService} 的
@@ -46,6 +49,8 @@ public final class FrenzyRevolver {
     /** 上游 5.0.0 {@code ShootingFrenzyPlayerComponent} 为空手/非枪手发放的临时疯魔左轮标记。 */
     private static final String UPSTREAM_FRENZY_MARKER = "sre_frenzy_temp_gun";
 
+    private record StashedSlot(int preferredHotbarSlot, int backpackSlot) {}
+
     /**
      * 本次疯魔已被本模组接管的玩家。
      *
@@ -53,6 +58,8 @@ public final class FrenzyRevolver {
      * 修复则必须保住主手那件），以及门控全背包扫描——没被接管过的玩家不必每秒扫一遍。
      */
     private static final Set<UUID> APPLIED = ConcurrentHashMap.newKeySet();
+    /** 记录本次疯魔期间暂存进大背包（9..35）的原物品槽位，疯魔结束时搬回快捷栏。 */
+    private static final Map<UUID, List<StashedSlot>> STASHED = new ConcurrentHashMap<>();
 
     private FrenzyRevolver() {}
 
@@ -103,10 +110,15 @@ public final class FrenzyRevolver {
     }
 
     /** 忘掉接管状态。疯魔结束、死亡、断线、游戏结束时都要调。 */
-    public static void clearApplied() { APPLIED.clear(); }
+    public static void clearApplied() {
+        APPLIED.clear();
+        STASHED.clear();
+    }
 
     public static void forget(Player player) {
-        APPLIED.remove(player.getUUID());
+        UUID id = player.getUUID();
+        APPLIED.remove(id);
+        STASHED.remove(id);
     }
 
     /**
@@ -179,7 +191,8 @@ public final class FrenzyRevolver {
     }
 
     /**
-     * 疯魔结束后的回收：删掉所有带标记的疯魔左轮并忘掉接管状态，返回回收数量。
+     * 疯魔结束后的回收：删掉所有带标记的疯魔左轮、将暂存在大背包 9..35 的原物品搬回快捷栏，
+     * 并忘掉接管状态，返回回收的疯魔左轮数量。
      *
      * <p>幂等——删的是“所有带标记的”，重复调用第二次返回 0。
      * <b>只能在“不在疯魔中”时调用</b>，否则会把正在用的那把也删掉（{@link #syncEquipment}
@@ -187,8 +200,41 @@ public final class FrenzyRevolver {
      */
     public static int strip(Player player) {
         int removed = removeLingering(player);
+        restoreStashedToHotbar(player);
         forget(player);
         return removed;
+    }
+
+    private static void restoreStashedToHotbar(Player player) {
+        List<StashedSlot> entries = STASHED.remove(player.getUUID());
+        if (entries == null || entries.isEmpty()) return;
+        if (!(player instanceof ServerPlayer sp) || !GameUtils.isPlayerAliveAndSurvival(sp)) return;
+
+        var inventory = sp.getInventory();
+        int hotbarSize = Math.min(Inventory.getSelectionSize(), inventory.getContainerSize());
+        boolean changed = false;
+        for (StashedSlot entry : entries) {
+            int bpSlot = entry.backpackSlot();
+            if (bpSlot < hotbarSize || bpSlot >= inventory.getContainerSize()) continue;
+            ItemStack stashed = inventory.getItem(bpSlot);
+            if (stashed.isEmpty() || isFrenzyRevolver(stashed) || isUpstreamFrenzyGun(stashed)) continue;
+
+            inventory.setItem(bpSlot, ItemStack.EMPTY);
+            boolean[] occupied = new boolean[hotbarSize];
+            for (int i = 0; i < hotbarSize; i++) {
+                occupied[i] = !inventory.getItem(i).isEmpty();
+            }
+            int targetSlot = FrenzyInventoryRules.chooseRestoreHotbarSlot(entry.preferredHotbarSlot(), occupied);
+            if (targetSlot >= 0) {
+                inventory.setItem(targetSlot, stashed);
+            } else {
+                sp.drop(stashed, false);
+            }
+            changed = true;
+        }
+        if (changed) {
+            sp.inventoryMenu.broadcastChanges();
+        }
     }
 
     /**
@@ -219,23 +265,7 @@ public final class FrenzyRevolver {
     }
 
     /**
-     * 把主手换成疯魔左轮，同时把“玩家自己的东西”安全收进背包。
-     *
-     * <p>要保管的可能是两件，来源不同：
-     * <ul>
-     *   <li>{@code stash} —— 进疯魔前手里的那件。商店路径下残月已经写过
-     *       {@code savedMainhandItem}，以它为准；通用路径（{@code /tmm:game psycho} 等）
-     *       从来不写这个字段，只能在首次应用时拿当前主手顶上。</li>
-     *   <li>{@code rescue} —— 修复路径下主手那件。玩家按 F 换手会把副手物品换到主手
-     *       （{@code swapItemWithOffhand} 不走 {@code setSelectedSlot}，残月的快捷栏锁拦不住），
-     *       不救的话这里会直接覆盖式销毁它。只在 {@code !first} 时启用，
-     *       免得变成通用路径白送枪的洗白通道。</li>
-     * </ul>
-     *
-     * <p>两件都由 {@link #keep} 收进<b>背包</b>（9..35）而不是快捷栏：残月的
-     * {@code SREPlayerPsychoComponent.clientTick()} 每 tick 都会把选中槽强制切到快捷栏里
-     * 第一把 {@code TMMItems.REVOLVER}（只扫前 9 格），而玩家自己买的左轮物品本体与疯魔
-     * 左轮相同——留在快捷栏里就会被当成“精神病道具”抢过去选中。
+     * 把主手换成疯魔左轮，同时把“玩家自己的东西”安全收进背包，待疯魔结束后搬回快捷栏。
      */
     private static void syncEquipment(ServerPlayer player) {
         var frenzy = ShootingFrenzyPlayerComponent.KEY.maybeGet(player).orElse(null);
@@ -244,12 +274,9 @@ public final class FrenzyRevolver {
         boolean first = APPLIED.add(player.getUUID());
         if (first) {
             // 「买疯魔时刻的那一刻，手枪冷却立刻刷新一次」。
-            // 残月的冷却记在 Item 上（TMMItems.REVOLVER），而疯魔左轮物品本体相同，
-            // 上一枪残留的 15 秒冷却会原封不动压在它身上，表现就是“刚进疯魔却打不出枪”。
-            // 只在首次装备时清：不然每次修复主手不变量都会顺手抹掉疯魔左轮自己的
-            // 3.75 秒冷却，等于疯魔期间无冷却连射。
             player.getCooldowns().removeCooldown(TMMItems.REVOLVER);
         }
+        int preferredHotbarSlot = player.getInventory().selected;
         ItemStack hand = player.getMainHandItem();
 
         ItemStack stash = frenzy.takeSavedMainhand();
@@ -264,10 +291,10 @@ public final class FrenzyRevolver {
         // 先把散落的疯魔左轮收干净（按 F 换手会留一把在副手）
         removeLingering(player);
 
-        // 顺序关键：先腾空选中槽位，后面的 add() 才一定能塞进背包的最低空槽
+        // 顺序关键：先腾空选中槽位，再把原物暂存入大背包 9..35 并登记归还槽位
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        keep(player, stash);
-        keep(player, rescue);
+        keep(player, stash, preferredHotbarSlot);
+        keep(player, rescue, preferredHotbarSlot);
         // 无条件清空：那件物品已经由我们保管了，不清的话 stopFrenzy() 会把它再复制回主手，
         // 凭空多出一把。
         ItemStack revolver = create();
@@ -277,32 +304,29 @@ public final class FrenzyRevolver {
     }
 
     /**
-     * 收进背包，背包满则掉在脚下。
-     *
-     * <p><b>优先塞进背包（9..35），不碰快捷栏</b>：残月的
-     * {@code SREPlayerPsychoComponent.clientTick()} 每 tick 都会把选中槽强制切到快捷栏里
-     * 第一把 {@code TMMItems.REVOLVER}，而它只扫前 {@code getSelectionSize()} 格。
-     * 疯魔左轮与玩家自己买的左轮物品本体相同，玩家的枪只要落进快捷栏就会在疯魔期间
-     * 被那个锁抢过去选中——表现就是“疯魔中切成了普通左轮”。放进背包就绕开了扫描范围。
-     *
-     * <p>背包满时只掉落玩家原有物品，不占快捷栏，也不写护甲/副手槽。
+     * 收进背包（9..35）并登记归还目标槽位；背包满则掉在脚下。
      */
-    private static void keep(ServerPlayer player, ItemStack stack) {
+    private static void keep(ServerPlayer player, ItemStack stack, int preferredHotbarSlot) {
         if (stack.isEmpty()) return;
         ItemStack kept = stack.copy();
-        if (storeInBackpack(player, kept)) return;
+        int storedSlot = storeInBackpack(player, kept);
+        if (storedSlot >= 0) {
+            STASHED.computeIfAbsent(player.getUUID(), id -> new ArrayList<>())
+                    .add(new StashedSlot(preferredHotbarSlot, storedSlot));
+            return;
+        }
         player.drop(kept, false);
     }
 
-    /** 找背包（快捷栏之后的那些槽位）里的空位放进去；没有空位返回 false。 */
-    private static boolean storeInBackpack(ServerPlayer player, ItemStack stack) {
+    /** 找背包（快捷栏之后的那些槽位）里的空位放进去，返回槽位索引；没有空位返回 -1。 */
+    private static int storeInBackpack(ServerPlayer player, ItemStack stack) {
         var inventory = player.getInventory();
         for (int slot = Inventory.getSelectionSize(); slot < FrenzyInventoryRules.backpackEnd(inventory.getContainerSize()); slot++) {
             if (!inventory.getItem(slot).isEmpty()) continue;
             inventory.setItem(slot, stack.copy());
-            return true;
+            return slot;
         }
-        return false;
+        return -1;
     }
 
 }

@@ -25,4 +25,20 @@ class FrenzyInventoryRulesTest {
         assertEquals(36, FrenzyInventoryRules.backpackEnd(36));
         assertEquals(20, FrenzyInventoryRules.backpackEnd(20));
     }
+
+    @Test void restoreSlotPrefersOriginalHotbarSlotAndFallsBackToFreeSlot() {
+        boolean[] freePreferred = new boolean[9];
+        freePreferred[0] = true;
+        freePreferred[1] = true;
+        assertEquals(3, FrenzyInventoryRules.chooseRestoreHotbarSlot(3, freePreferred));
+
+        boolean[] occupiedPreferred = new boolean[9];
+        occupiedPreferred[0] = true;
+        occupiedPreferred[3] = true;
+        assertEquals(1, FrenzyInventoryRules.chooseRestoreHotbarSlot(3, occupiedPreferred));
+
+        boolean[] full = new boolean[9];
+        java.util.Arrays.fill(full, true);
+        assertEquals(-1, FrenzyInventoryRules.chooseRestoreHotbarSlot(3, full));
+    }
 }
