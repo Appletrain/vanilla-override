@@ -998,7 +998,7 @@ public final class VanillaRoleService {
                     player.getInventory().setItem(slot, ItemStack.EMPTY);
                 }
             }
-            // 游戏结束时收掉疯魔左轮：玩家自己的枪在背包里，不受影响
+            // 回收疯魔左轮并归还原主手物品。
             FrenzyRevolver.strip(player);
         }
     }

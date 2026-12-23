@@ -20,10 +20,11 @@ class FrenzyInventoryRulesTest {
         assertFalse(FrenzyInventoryRules.preserveInitialHand(true, true, true, false));
     }
 
-    @Test void backpackNeverIncludesArmorOrOffhand() {
-        assertEquals(36, FrenzyInventoryRules.backpackEnd(41));
-        assertEquals(36, FrenzyInventoryRules.backpackEnd(36));
-        assertEquals(20, FrenzyInventoryRules.backpackEnd(20));
+    @Test void reclaimedGunSlotIsAvailableWithEveryOtherSlotFull() {
+        boolean[] occupied = new boolean[9];
+        java.util.Arrays.fill(occupied, true);
+        occupied[7] = false;
+        assertEquals(7, FrenzyInventoryRules.chooseRestoreHotbarSlot(7, occupied));
     }
 
     @Test void restoreSlotPrefersOriginalHotbarSlotAndFallsBackToFreeSlot() {

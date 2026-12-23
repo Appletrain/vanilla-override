@@ -28,11 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 刽子手“疯魔左轮”：疯魔期间手持的那把独立左轮。
  *
- * <p>残月的 {@code startFrenzy()} 只是往主手塞一把普通 {@code TMMItems.REVOLVER}，
- * 和玩家自己的手枪完全同款——既看不出区别，主手已经有枪时还会被直接顶掉。
- * 本模组改成：把玩家原本主手的武器原样暂存进背包 9..35（不掉落、不复制），主手换成
- * 带自定义名称、且打了本模组标记的“疯魔左轮”；疯魔结束回收疯魔左轮后，再把暂存的
- * 原物品搬回快捷栏原槽位（SRE 的精简背包只暴露 0..8 快捷栏，不搬回则对玩家不可见）。
+ * <p>服务端保管原主手物品及槽位。临时左轮占用原槽位，结束时先回收临时枪，
+ * 再归还原物品。即使背包已满，换枪也不需要额外空格。
  *
  * <p>枪的物品本体仍然是 {@code TMMItems.REVOLVER}，所以开火、伤害、掉枪、
  * 目标限制等残月逻辑一视同仁；冷却由 {@code VanillaRoleService} 的
@@ -49,7 +46,7 @@ public final class FrenzyRevolver {
     /** 上游 5.0.0 {@code ShootingFrenzyPlayerComponent} 为空手/非枪手发放的临时疯魔左轮标记。 */
     private static final String UPSTREAM_FRENZY_MARKER = "sre_frenzy_temp_gun";
 
-    private record StashedSlot(int preferredHotbarSlot, int backpackSlot) {}
+    private record StashedSlot(int preferredHotbarSlot, ItemStack stack) {}
 
     /**
      * 本次疯魔已被本模组接管的玩家。
@@ -58,7 +55,7 @@ public final class FrenzyRevolver {
      * 修复则必须保住主手那件），以及门控全背包扫描——没被接管过的玩家不必每秒扫一遍。
      */
     private static final Set<UUID> APPLIED = ConcurrentHashMap.newKeySet();
-    /** 记录本次疯魔期间暂存进大背包（9..35）的原物品槽位，疯魔结束时搬回快捷栏。 */
+    /** 原主手排在首位，修复临时枪时额外收起的物品排在后面。 */
     private static final Map<UUID, List<StashedSlot>> STASHED = new ConcurrentHashMap<>();
 
     private FrenzyRevolver() {}
@@ -191,7 +188,7 @@ public final class FrenzyRevolver {
     }
 
     /**
-     * 疯魔结束后的回收：删掉所有带标记的疯魔左轮、将暂存在大背包 9..35 的原物品搬回快捷栏，
+     * 疯魔结束后的回收：删掉所有带标记的疯魔左轮、将暂存的原物品搬回快捷栏，
      * 并忘掉接管状态，返回回收的疯魔左轮数量。
      *
      * <p>幂等——删的是“所有带标记的”，重复调用第二次返回 0。
@@ -212,29 +209,23 @@ public final class FrenzyRevolver {
 
         var inventory = sp.getInventory();
         int hotbarSize = Math.min(Inventory.getSelectionSize(), inventory.getContainerSize());
-        boolean changed = false;
-        for (StashedSlot entry : entries) {
-            int bpSlot = entry.backpackSlot();
-            if (bpSlot < hotbarSize || bpSlot >= inventory.getContainerSize()) continue;
-            ItemStack stashed = inventory.getItem(bpSlot);
-            if (stashed.isEmpty() || isFrenzyRevolver(stashed) || isUpstreamFrenzyGun(stashed)) continue;
-
-            inventory.setItem(bpSlot, ItemStack.EMPTY);
+        for (int index = 0; index < entries.size(); index++) {
+            StashedSlot entry = entries.get(index);
             boolean[] occupied = new boolean[hotbarSize];
-            for (int i = 0; i < hotbarSize; i++) {
-                occupied[i] = !inventory.getItem(i).isEmpty();
-            }
-            int targetSlot = FrenzyInventoryRules.chooseRestoreHotbarSlot(entry.preferredHotbarSlot(), occupied);
-            if (targetSlot >= 0) {
-                inventory.setItem(targetSlot, stashed);
+            for (int i = 0; i < hotbarSize; i++) occupied[i] = !inventory.getItem(i).isEmpty();
+            int slot = FrenzyInventoryRules.chooseRestoreHotbarSlot(entry.preferredHotbarSlot(), occupied);
+            if (slot >= 0) {
+                inventory.setItem(slot, entry.stack());
+            } else if (index == 0) {
+                // If the temporary gun was moved, reserve the original slot before returning the displaced stack.
+                ItemStack displaced = inventory.getItem(entry.preferredHotbarSlot());
+                inventory.setItem(entry.preferredHotbarSlot(), entry.stack());
+                inventory.placeItemBackInInventory(displaced);
             } else {
-                sp.drop(stashed, false);
+                inventory.placeItemBackInInventory(entry.stack());
             }
-            changed = true;
         }
-        if (changed) {
-            sp.inventoryMenu.broadcastChanges();
-        }
+        sp.inventoryMenu.broadcastChanges();
     }
 
     /**
@@ -265,7 +256,7 @@ public final class FrenzyRevolver {
     }
 
     /**
-     * 把主手换成疯魔左轮，同时把“玩家自己的东西”安全收进背包，待疯魔结束后搬回快捷栏。
+     * 换上疯魔左轮，待疯魔结束后归还原主手物品。
      */
     private static void syncEquipment(ServerPlayer player) {
         var frenzy = ShootingFrenzyPlayerComponent.KEY.maybeGet(player).orElse(null);
@@ -291,42 +282,17 @@ public final class FrenzyRevolver {
         // 先把散落的疯魔左轮收干净（按 F 换手会留一把在副手）
         removeLingering(player);
 
-        // 顺序关键：先腾空选中槽位，再把原物暂存入大背包 9..35 并登记归还槽位
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         keep(player, stash, preferredHotbarSlot);
         keep(player, rescue, preferredHotbarSlot);
-        // 无条件清空：那件物品已经由我们保管了，不清的话 stopFrenzy() 会把它再复制回主手，
-        // 凭空多出一把。
         ItemStack revolver = create();
         int remaining = SREPlayerPsychoComponent.KEY.get(player).getPsychoTicks();
         com.habitrain.core.api.item.BoundItemApi.markTemporaryBound(revolver, Math.clamp((long) remaining + 1L, 1, Integer.MAX_VALUE));
         player.setItemInHand(InteractionHand.MAIN_HAND, revolver);
     }
 
-    /**
-     * 收进背包（9..35）并登记归还目标槽位；背包满则掉在脚下。
-     */
     private static void keep(ServerPlayer player, ItemStack stack, int preferredHotbarSlot) {
         if (stack.isEmpty()) return;
-        ItemStack kept = stack.copy();
-        int storedSlot = storeInBackpack(player, kept);
-        if (storedSlot >= 0) {
-            STASHED.computeIfAbsent(player.getUUID(), id -> new ArrayList<>())
-                    .add(new StashedSlot(preferredHotbarSlot, storedSlot));
-            return;
-        }
-        player.drop(kept, false);
+        STASHED.computeIfAbsent(player.getUUID(), id -> new ArrayList<>())
+                .add(new StashedSlot(preferredHotbarSlot, stack));
     }
-
-    /** 找背包（快捷栏之后的那些槽位）里的空位放进去，返回槽位索引；没有空位返回 -1。 */
-    private static int storeInBackpack(ServerPlayer player, ItemStack stack) {
-        var inventory = player.getInventory();
-        for (int slot = Inventory.getSelectionSize(); slot < FrenzyInventoryRules.backpackEnd(inventory.getContainerSize()); slot++) {
-            if (!inventory.getItem(slot).isEmpty()) continue;
-            inventory.setItem(slot, stack.copy());
-            return slot;
-        }
-        return -1;
-    }
-
 }
