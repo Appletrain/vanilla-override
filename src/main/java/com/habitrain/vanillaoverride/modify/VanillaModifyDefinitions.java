@@ -120,10 +120,14 @@ public final class VanillaModifyDefinitions {
             for (int i = 0; i < out.size(); i++) {
                 ShopEntry entry = out.get(i);
                 if (!entry.stack().is(ModItems.WHEELCHAIR)) continue;
+                ShopEntry plainWheelchair = new ShopEntry(entry.stack().copy(), entry.price(), entry.type());
                 out.set(i, new com.habitrain.vanillaoverride.event.PricedShopEntry(entry, entry.price()) {
                     @Override
                     public boolean onBuy(@NotNull Player player) {
-                        if (!super.onBuy(player)) return false;
+                        // Bypass upstream RoleShopHandler's 20% unnamed carrot-on-a-stick replacement
+                        // easter egg so wheelchair purchase always grants the wheelchair before rolling
+                        // vanilla-override's 0.1% Kili / 10% Thirteen Pig summoners.
+                        if (!plainWheelchair.onBuy(player)) return false;
                         float roll = player.getRandom().nextFloat();
                         if (roll < 0.001f) {
                             org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(

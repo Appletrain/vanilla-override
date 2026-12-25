@@ -164,8 +164,17 @@ public final class VanillaRoleService {
                 OldManMounts.prepare(pig);
                 if (!((ServerLevel) world).addFreshEntity(pig)) return net.minecraft.world.InteractionResultHolder.fail(used);
                 OldManMounts.track(pig);
-                if (!player.getAbilities().instabuild) used.shrink(1);
-                return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, used);
+                ItemStack controlRod = new ItemStack(Items.CARROT_ON_A_STICK);
+                controlRod.set(DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(true));
+                if (!player.getAbilities().instabuild) {
+                    used.shrink(1);
+                    if (used.isEmpty()) {
+                        player.setItemInHand(hand, controlRod);
+                        return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, controlRod);
+                    }
+                }
+                org.agmas.noellesroles.utils.RoleUtils.giveOrDropItem(player, controlRod);
+                return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, player.getItemInHand(hand));
             }
             if (!used.is(io.wifi.starrailexpress.index.TMMItems.BLACKOUT))
                 return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.PASS, used);
