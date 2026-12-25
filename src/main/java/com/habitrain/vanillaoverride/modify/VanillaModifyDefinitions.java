@@ -424,7 +424,7 @@ public final class VanillaModifyDefinitions {
                 @Override public boolean onBuy(Player player) {
                     if (!canBuy(player)) return false;
                     var psycho = io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.maybeGet(player).orElse(null);
-                    if (psycho == null || !psycho.startPsycho()) return false;
+                    if (psycho == null || !io.wifi.starrailexpress.cca.SREPlayerShopComponent.usePsychoMode(player)) return false;
                     psycho.sync();
                     player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 240 * 20);
                     player.displayClientMessage(Component.translatable("message.vanilla_override.stalker.psycho_mode_activated"), true);
