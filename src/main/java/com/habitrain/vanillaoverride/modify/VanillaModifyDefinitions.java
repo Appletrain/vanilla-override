@@ -150,7 +150,7 @@ public final class VanillaModifyDefinitions {
         registrar.modify(base(
                 "exampler_complete",
                 "小镇做题家调整",
-                "3点能量换1张狂暴体验券并清零能量；凭券购买疯魔；做题失败免死费：纯杀手50金币，其余阵营含杀手中立200金币",
+                "3点能量换1张狂暴体验券并清零能量；凭券购买疯魔；做题失败免死费：杀手与杀手中立50金币，其余阵营200金币",
                 EXAMPLER,
                 "exampler"
         ).shopTransform((original, server, resolvedEntries) -> {
