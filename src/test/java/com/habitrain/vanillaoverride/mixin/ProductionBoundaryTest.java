@@ -73,4 +73,49 @@ class ProductionBoundaryTest {
         assertTrue(events.containsAll(java.util.List.of("BEFORE_GUN_FIRE", "PHASE_SECURITY_GUARD",
                 "ALLOW_PICKUP", "ENTITY_LOAD", "BEFORE_SHOP_PURCHASE")));
     }
+
+    @Test void oldManMountsAreProtectedBeforeSpawning() throws Exception {
+        assertEquals("sre.protected_role_entity",
+                com.habitrain.vanillaoverride.event.OldManMounts.PROTECTED_ROLE_ENTITY_TAG);
+
+        var mounts = ClassFiles.read("com/habitrain/vanillaoverride/event/OldManMounts");
+        var prepare = mounts.methods.stream()
+                .filter(m -> m.name.equals("prepare") && m.desc.equals("(Lnet/minecraft/world/entity/Entity;)V"))
+                .findFirst()
+                .orElseThrow();
+        boolean loadsProtectedTag = false;
+        boolean callsAddTag = false;
+        for (var instruction : prepare.instructions) {
+            if (instruction instanceof org.objectweb.asm.tree.LdcInsnNode ldc
+                    && "sre.protected_role_entity".equals(ldc.cst)) {
+                loadsProtectedTag = true;
+            }
+            if (instruction instanceof MethodInsnNode call && call.name.equals("addTag")) {
+                callsAddTag = true;
+            }
+        }
+        assertTrue(loadsProtectedTag && callsAddTag,
+                "OldManMounts.prepare must tag mounts with sre.protected_role_entity");
+
+        for (String path : java.util.List.of("item/KiliSummonerItem", "event/VanillaRoleService")) {
+            var node = ClassFiles.read("com/habitrain/vanillaoverride/" + path);
+            boolean preparedBeforeSpawn = false;
+            for (var method : node.methods) {
+                boolean sawPrepare = false;
+                for (var instruction : method.instructions) {
+                    if (instruction instanceof MethodInsnNode call
+                            && call.owner.endsWith("/OldManMounts")
+                            && call.name.equals("prepare")) {
+                        sawPrepare = true;
+                    }
+                    if (sawPrepare && instruction instanceof MethodInsnNode call
+                            && call.name.equals("addFreshEntity")) {
+                        preparedBeforeSpawn = true;
+                        break;
+                    }
+                }
+            }
+            assertTrue(preparedBeforeSpawn, path + " must call OldManMounts.prepare before addFreshEntity");
+        }
+    }
 }

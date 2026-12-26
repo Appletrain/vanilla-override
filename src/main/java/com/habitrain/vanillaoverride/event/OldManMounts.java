@@ -13,6 +13,7 @@ import java.util.UUID;
 
 /** Only provider-created entities are visited; ordinary world entities are never scanned. */
 public final class OldManMounts {
+    public static final String PROTECTED_ROLE_ENTITY_TAG = "sre.protected_role_entity";
     private static final Map<ServerLevel, Set<UUID>> MOUNTS = new HashMap<>();
     private static final EntityRoundScope<ServerLevel> ROUNDS = new EntityRoundScope<>("vanilla_override.mount_round.");
     private OldManMounts() {}
@@ -32,6 +33,7 @@ public final class OldManMounts {
     }
 
     public static void prepare(Entity entity) {
+        entity.addTag(PROTECTED_ROLE_ENTITY_TAG);
         if (entity.level() instanceof ServerLevel level) entity.addTag(ROUNDS.token(level));
     }
 
